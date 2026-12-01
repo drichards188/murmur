@@ -44,6 +44,7 @@ import { cellAt, cellDetail, type CoverageImage, type LinkRouteDrawing } from '.
 import { buildLinkRouteLayers } from './linkLayers'
 import { type Bounds, type MapViewport, visibleVehicles } from './viewport'
 import { fitRight } from './dock'
+import { ageWords } from './age'
 
 export interface Draft {
   /** `identify` (rules 21): one vehicle sent to identify the track `track`, picked on the map;
@@ -895,7 +896,7 @@ export function MapView({ vehicles: allVehicles, hiddenUids, impacts = noImpacts
       if (v) {
         const h = heightLabel(v)
         tipKey = `v:${v.uid}`
-        tipText = `${callsign(v)}${v.identity?.short ? ` · ${v.identity.short}` : ''}${h ? ` · ${h}` : ''}${isStale(v) ? ` · LOST ${Math.floor((v.link.since_last_ms ?? 0) / 1000)}s` : ''}`
+        tipText = `${callsign(v)}${v.identity?.short ? ` · ${v.identity.short}` : ''}${h ? ` · ${h}` : ''}${isStale(v) ? ` · SILENT ${ageWords((v.link.since_last_ms ?? 0) / 1000)}` : ''}`
       } else if (info.layer?.id === 'munition' && info.object != null) {
         // a round in flight: its own line, which its group's one label leaves out
         const f = info.object as Flying

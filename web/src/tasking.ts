@@ -1,3 +1,4 @@
+import { ageWords } from './age.ts'
 // Operator tasking for the AI watch officer (GET/POST /api/tasking and
 // POST /api/tasking/{id}/deactivate): written requests the live officer reads each wake and
 // carries out with the orders it may propose. Posting one approves nothing and decides nothing:
@@ -221,10 +222,7 @@ export function deactivated(items: readonly TaskingItem[], id: string): TaskingI
 
 /** How long ago, in words ("40 s", "5 min", "2 h"), from the bridge clock in ms. */
 export function ago(atMs: number, nowMs: number): string {
-  const s = Math.max(0, Math.round((nowMs - atMs) / 1000))
-  if (s < 90) return `${s} s`
-  if (s < 5400) return `${Math.round(s / 60)} min`
-  return `${Math.round(s / 3600)} h`
+  return ageWords((nowMs - atMs) / 1000)
 }
 
 /** What the form says it is, shown wherever a request is written or listed: the boundary in words. */

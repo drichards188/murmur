@@ -19,7 +19,7 @@ assert.equal(items.find((i) => i.id === 'tk-3')!.active, true, 'the list itself 
 
 assert.equal(ago(0, 40_000), '40 s')
 assert.equal(ago(0, 300_000), '5 min')
-assert.equal(ago(0, 7_200_000), '2 h')
+assert.equal(ago(0, 7_200_000), '2 h 00 min')
 assert.equal(ago(5000, 1000), '0 s', 'never negative')
 
 // the boundary is said in words wherever the form shows: a request it carries out, approving nothing

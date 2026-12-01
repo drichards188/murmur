@@ -7,6 +7,7 @@ import type { ObservedAct, Review } from './ident'
 import type { Blocking } from './blocking'
 import type { SwarmAlert } from './swarmsModel'
 import type { GroupSpec, Share } from './groupOrders'
+import { ageWords } from './age.ts'
 
 /** The decision layer as the bridge serves it: GET /api/inbox, GET /api/intents and the
  *  WebSocket `{"type":"decisions"}` message. Intent times are wall-clock milliseconds on the
@@ -551,10 +552,7 @@ export function useBridgeClock(bridgeT: number | undefined) {
 }
 
 export function fmtDuration(s: number) {
-  const n = Math.max(0, Math.round(s))
-  if (n < 60) return `${n}s`
-  if (n < 3600) return `${Math.floor(n / 60)}m${String(n % 60).padStart(2, '0')}s`
-  return `${Math.floor(n / 3600)}h${String(Math.floor((n % 3600) / 60)).padStart(2, '0')}m`
+  return ageWords(s)
 }
 
 /** What happened to an intent and how fast, for the Decisions list. */

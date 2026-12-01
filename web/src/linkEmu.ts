@@ -3,6 +3,7 @@
 // that rides on each vehicle's link (`link.emu`); the details card polls the full view.
 
 import { useEffect, useState } from 'react'
+import { ageWords } from './age.ts'
 
 export interface EmuDir {
   pkts: number
@@ -110,9 +111,7 @@ export function emuCause(cause: string | null | undefined, downWhen?: string | n
 }
 
 export function fmtDuration(s: number): string {
-  if (s < 90) return `${Math.round(s)} s`
-  if (s < 5400) return `${Math.round(s / 60)} min`
-  return `${(s / 3600).toFixed(1)} h`
+  return ageWords(s)
 }
 
 /** Polls /api/links/{uid} while mounted. null until the first answer. */

@@ -1,13 +1,11 @@
+import { ageWords } from './age.ts'
 // The map's labels in a person's words (ledger 1 of the console cutdown, bd murmur-iobd): what a
 // label says, never a raw id where a name exists, nothing ticking that no decision reads. Display
 // only. Pure, no imports: mapWords.check.ts runs it under node.
 
 /** "47 s", "4 min", "2 h 05 min": how long, in words for a label. */
 export function spanWords(s: number): string {
-  const n = Math.max(0, Math.round(s))
-  if (n < 90) return `${n} s`
-  const m = Math.floor(n / 60)
-  return m < 120 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`
+  return ageWords(s)
 }
 
 // ---- our silent vehicles' estimates ----------------------------------------------------------

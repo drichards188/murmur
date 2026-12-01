@@ -72,6 +72,6 @@ eq(pendingItems(review, [d1]).map((p) => p.id), ['F-4', 'D-3'], 'pending: what h
 eq(pendingItems(undefined, undefined), [], 'pending: none')
 eq(pendingItems(review, [])[0].affiliation, 'hostile', 'pending: a declaration says its affiliation')
 eq(pendingItems(review, [])[1].flag, 'conflict', "pending: a flag says its kind")
-eq([agoWords(1000, 1_040_000), agoWords(1000, 1_300_000), agoWords(1000, 1_000_000 + 3_900_000)], ['40 s', '5 min', '1 h 05 min'], 'pending: how long ago')
+eq([agoWords(1000, 1_040_000), agoWords(1000, 1_300_000), agoWords(1000, 1_000_000 + 3_900_000)], ['40 s', '5 min', '65 min'], 'pending: how long ago')
 
 console.log('blocking: ok')

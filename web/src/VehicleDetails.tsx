@@ -18,6 +18,7 @@ import { callsign, domainOf, isStale } from './types'
 import { exceptionOf, type ExceptionContext, NO_EXCEPTIONS } from './vehicleException'
 import { useFloatBar } from './floating'
 import { FloatGrip } from './FloatingPanel'
+import { ageWords } from './age'
 
 interface Props {
   v: Vehicle
@@ -217,7 +218,7 @@ function LinkSection({ v, dives, spaceClass }: { v: Vehicle; dives: boolean; spa
       <Fold summary="Numbers">
         <dl>
           <Item k="Last heard">
-            {stale ? `${Math.floor((v.link.since_last_ms ?? 0) / 1000)} s ago` : fmt(v.link.since_last_ms, 0, ' ms ago')}
+            {stale ? `${ageWords((v.link.since_last_ms ?? 0) / 1000)} ago` : fmt(v.link.since_last_ms, 0, ' ms ago')}
             {(v.link.expected_interval_ms ?? 0) > 1000 ? ` (low-rate link: reports every ${Math.round((v.link.expected_interval_ms ?? 0) / 1000)} s)` : ''}
           </Item>
           <Item k="Loss / RTT" title="Measured by the bridge: MAVLink sequence gaps over 10 s, TIMESYNC round trip">

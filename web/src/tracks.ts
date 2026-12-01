@@ -3,6 +3,7 @@ import { operatorFetch, operatorHeaders } from './auth'
 import { getOperator, StepUpNeeded } from './decisions'
 import type { FlagKind, RuleEvidence } from './ident'
 import type { LngLat } from './types'
+import { ageWords } from './age.ts'
 
 /** Tracks (Phase C2): contacts that are not ours, as the bridge's sensors see them. The
  *  WebSocket `{"type":"tracks"}` message and GET /api/tracks carry the estimate as of
@@ -259,10 +260,7 @@ export function trackOpacity(t: Track, nowMs: number) {
 }
 
 export function fmtAge(s: number) {
-  const n = Math.round(s)
-  if (n < 60) return `${n}s`
-  if (n < 3600) return `${Math.floor(n / 60)}m${String(n % 60).padStart(2, '0')}s`
-  return `${Math.floor(n / 3600)}h${String(Math.floor((n % 3600) / 60)).padStart(2, '0')}m`
+  return ageWords(s)
 }
 
 export interface RenderedTrackSymbol {

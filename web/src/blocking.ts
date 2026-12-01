@@ -1,3 +1,4 @@
+import { ageSince } from './age.ts'
 // What a person alone is holding up: the bridge's `blocking` (crates/murmur-bridge/src/decision/
 // blocking.rs), on the inbox, the review and the watch officer's MCP inbox. Each item is a review
 // item (a rule declaration nobody confirmed, a flag on an act against ours with nothing declared)
@@ -134,8 +135,5 @@ export function pendingItems(review: ReviewLike | null | undefined, blocking: re
 
 /** How long ago, in words for a line: "40 s", "2 min", "1 h 05 min". */
 export function agoWords(t: number, nowMs: number): string {
-  const s = Math.max(0, Math.round(nowMs / 1000 - t))
-  if (s < 90) return `${s} s`
-  const m = Math.floor(s / 60)
-  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`
+  return ageSince(t, nowMs / 1000)
 }

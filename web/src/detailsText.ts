@@ -3,6 +3,7 @@
 // probably is in words rather than coordinates (change 33). Display only: nothing here is logged or
 // decided. Pure (no browser): detailsText.check.ts.
 import { LOSS_PCT } from './vehicleException.ts'
+import { ageWords } from './age.ts'
 
 const POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
 
@@ -43,8 +44,7 @@ export interface LinkLine {
 }
 
 function secs(ms: number): string {
-  const s = Math.floor(ms / 1000)
-  return s < 90 ? `${s} s` : `${Math.round(s / 60)} min`
+  return ageWords(Math.floor(ms / 1000))
 }
 
 /** The link in one line: "SATCOM, good" when nothing is wrong; else what failed, the worst first

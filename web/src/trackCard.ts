@@ -1,3 +1,4 @@
+import { ageWords } from './age.ts'
 // The track card's words (TracksPanel.tsx, ledger 1 section 5): the one line it leads with (R7,
 // change 15: "Suspect: small fast boat, no AIS, identified by HUNTER 1's camera; seen 2 s ago; 82°
 // at 15 m/s"), the estimate's reason in words, its position's uncertainty in words, and the one
@@ -49,8 +50,7 @@ export function bestLook(looks: readonly Look[] | undefined): Look | null {
 
 /** "2 s", "4 min", "1.2 h" */
 function ago(s: number): string {
-  const n = Math.max(0, s)
-  return n < 90 ? `${Math.round(n)} s` : n < 5400 ? `${Math.round(n / 60)} min` : `${(n / 3600).toFixed(1)} h`
+  return ageWords(s)
 }
 
 /** Who says what it is: "identified by HUNTER 1's camera", else "by radar, EO/IR" from the sensors
