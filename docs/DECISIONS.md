@@ -3,6 +3,10 @@
 What was decided, and why, so a new session doesn't relitigate it. Newest first within each
 group. Dates are 2026.
 
+Scope, stated once: Murmur is a simulation and evaluation testbed with no connection to real
+vehicles, weapons or operations; its weapon and damage models are game-level and public-source
+(docs/research/weapons.md); its purpose is studying human oversight of automation.
+
 ## Direction
 
 - **Open-source passion project exploring C2 at AutoWarCom scale** (10-02). Goal: show how human

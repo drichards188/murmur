@@ -11,12 +11,14 @@ is the one decorative surface, and even it shows no figure of any run.
 
 ## Purpose
 
-Murmur is an open-source command-and-control testbed: one operator supervising about a hundred
-autonomous air, ground, surface, subsurface and space nodes, built to measure whether human
-judgment over consequential decisions stays meaningful. Orders are proposed by the operator or by
-an AI watch officer, checked by a deterministic decision engine, and routed by policy to go out at
-once or wait for a person. An engagement needs a hostile declaration, a nomination, and two
-signatures from operators with engagement authority, neither of them its proposer.
+Murmur is an open-source command-and-control testbed, built so the public has a place to develop
+informed opinions on how automation at scale can and should be controlled by people: one operator
+supervising about a hundred autonomous air, ground, surface, subsurface and space nodes, asking
+first whether human judgment over consequential decisions stays meaningful. Orders are proposed
+by the operator or by an AI watch officer, checked by a deterministic decision engine, and routed
+by policy to go out at once or wait for a person. An engagement needs a hostile declaration, a
+nomination, and two signatures from operators with engagement authority, neither of them its
+proposer.
 
 ## Users
 

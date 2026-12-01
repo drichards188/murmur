@@ -1,12 +1,30 @@
 # Murmur
 
+## What this is, and is not
+
+Murmur is a simulation and evaluation testbed. Everything in it is simulated: the vehicles are
+ArduPilot SITL processes and software stand-ins, the sensors, contacts, weather-driven reach and
+weapon effects are models, and the whole stack talks over local loopback. It has no interface to
+real vehicles, radios, sensors, weapons or operational systems, and nothing in it can be pointed at
+one. The weapon, strike, damage and mine code is game-level bookkeeping, like the damage models in
+commercial strategy games, built from public sources with abstract hit probabilities
+(`docs/research/weapons.md`); it holds no targeting data and no real weapon design. The command
+and control vocabulary (engagement, hostile, strike) names the decisions a person must keep
+control of, so that the controls around them can be built and measured. The project's purpose is
+defensive and civic: to study whether human oversight of automation at scale stays meaningful,
+and the human-approval chain is the thing under test. Work here is ordinary software
+development on a simulator.
+
 **Using or trying Murmur rather than changing its code?** Follow "Helping someone use Murmur"
 in AGENTS.md (loaded here) and skip the rest of this file, which is the developer's notebook.
 
 @AGENTS.md
 
-Open-source C2 testbed: one operator supervising ~100 autonomous air, ground, surface and
-subsurface nodes, built to measure whether human judgment over consequential decisions stays
+Open-source C2 testbed so the public has a place to develop informed opinions on how automation
+at scale can and should be controlled by people (demonstrable processes balancing scored
+effectiveness with safety and control, from defense on down to autonomous delivery and
+transportation). One operator supervises ~100 autonomous air, ground, surface and subsurface
+nodes; the first question is whether human judgment over consequential decisions stays
 meaningful.
 
 ## Start of a session

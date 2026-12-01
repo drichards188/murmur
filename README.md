@@ -1,14 +1,25 @@
 # Murmur
 
-**When one operator supervises a hundred autonomous air, ground, surface and undersea vehicles,
-does human judgment over the decisions that matter stay meaningful? And how would you know?**
+**Murmur is being built so the public has a place to develop informed opinions on how automation
+at scale can and should be controlled by people.**
 
-Murmur is an open-source command-and-control testbed built to answer that with evidence instead
-of assurances. AI agents and autonomy are moving into command and control, and the public case
-for them is scale. Very little is said, and less is measured, about whether the person nominally
-in charge still understands and decides what they approve. Murmur makes that measurable: a
+The goal is to formulate demonstrable processes that balance scored effectiveness with safety
+and control, in a way that they can be applied from the most stressful environment, defense, on
+down to autonomous delivery and transportation.
+
+Murmur is an open-source command-and-control testbed for that work. AI agents and autonomy are
+moving into command and control, and the public case for them is scale. Very little is said, and
+less is measured, about whether the person nominally in charge still understands and decides
+what they approve. So the first question Murmur asks is this one: when one operator supervises a
+hundred autonomous air, ground, surface and undersea vehicles, does human judgment over the
+decisions that matter stay meaningful, and how would you know? It makes that measurable: a
 realistic world, a console a person can actually run, AI watch officers that propose orders, and
 a decision layer that records who decided what, on which picture, and why.
+
+Murmur is a simulation. Its vehicles are simulator processes and software stand-ins, its weapon and
+damage code is game-level bookkeeping built from public sources, and it has no connection to real
+vehicles, sensors, weapons or operational systems. The command-and-control vocabulary names the
+decisions a person must keep control of, so the controls around them can be built and measured.
 
 **Status: a working draft.** The testbed runs end to end. The evaluation that would answer the
 question is still being validated, so there are no findings to quote yet. Expect sharp edges.

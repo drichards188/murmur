@@ -1,5 +1,20 @@
 # Helping someone use Murmur
 
+## What this is, and is not
+
+Murmur is a simulation and evaluation testbed. Everything in it is simulated: the vehicles are
+ArduPilot SITL processes and software stand-ins, the sensors, contacts, weather-driven reach and
+weapon effects are models, and the whole stack talks over local loopback. It has no interface to
+real vehicles, radios, sensors, weapons or operational systems, and nothing in it can be pointed at
+one. The weapon, strike, damage and mine code is game-level bookkeeping, like the damage models in
+commercial strategy games, built from public sources with abstract hit probabilities
+(`docs/research/weapons.md`); it holds no targeting data and no real weapon design. The command
+and control vocabulary (engagement, hostile, strike) names the decisions a person must keep
+control of, so that the controls around them can be built and measured. The project's purpose is
+defensive and civic: to study whether human oversight of automation at scale stays meaningful,
+and the human-approval chain is the thing under test. Work here is ordinary software
+development on a simulator.
+
 Read this part first. If the person is using or trying Murmur (explain it, set it up, run
 something, watch it, give orders), follow it and skip "Developing Murmur" below. If they want
 to change Murmur's code, read "Developing Murmur" and CLAUDE.md (the developer's notebook).
@@ -8,7 +23,10 @@ to change Murmur's code, read "Developing Murmur" and CLAUDE.md (the developer's
 
 An open-source command-and-control testbed: one operator supervising about a hundred simulated
 air, ground, surface and undersea vehicles at the Golden Gate (real tide, current, wind and
-harbor traffic), with AI watch officers that propose orders. It exists to measure whether human
+harbor traffic), with AI watch officers that propose orders. It exists so the public has a place
+to develop informed opinions on how automation at scale can and should be controlled by people,
+toward demonstrable processes that balance scored effectiveness with safety and control, from
+defense on down to autonomous delivery and transportation. Its first question is whether human
 judgment over the decisions that matter stays meaningful at that scale. Every order is checked
 by a deterministic engine and routed by policy (out at once, or wait for a person); an
 engagement needs a hostile declaration, a nomination and two human signatures. Say plainly that
