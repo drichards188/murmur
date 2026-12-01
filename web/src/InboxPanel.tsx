@@ -502,6 +502,7 @@ export function InboxPanel({ banners, decisions, vehicles, now, tab, setTab, sel
     })
   }
   const { needs, info } = inboxOrder(items)
+  const mutedCount = alerts.filter((a) => hidden.has(a.id)).length
   const urgentWaiting = waitingItems(blocking).length > 0
   // the policy's route, said once for every approval below (not on each card)
   const routes = [...new Set(pending.filter((i) => !isEngage(i)).map((i) => i.policy?.reason).filter((r): r is string => !!r))]
@@ -551,6 +552,7 @@ export function InboxPanel({ banners, decisions, vehicles, now, tab, setTab, sel
               <>
                 <h3 className="ix-h ix-h-quiet">
                   For information <span>{info.length}</span>
+                  {mutedCount > 0 && <span className="ix-muted-count" title="Acknowledged alerts stay listed below with a Restore button"> {mutedCount} acknowledged</span>}
                 </h3>
                 {info.map((x) => x.node)}
               </>
