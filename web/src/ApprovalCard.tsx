@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { clearDraft, getDraft, setDraft } from './drafts'
 import type { ApproveExtra, Check, Intent } from './decisions'
 import { fmtDuration, getOperator, intentAction, StepUpNeeded, stepsUp, useOperator } from './decisions'
 import { ChecksFold } from './Bluf'
@@ -115,8 +116,12 @@ export interface CardProps {
  *  note are folded behind a click; nothing the person approves on is removed. The policy's route
  *  is said once, in the section header (InboxPanel.tsx). */
 export function ApprovalCard({ intent: i, vehicles, now, selected, onFocus, onDone, engaged = [], cause, doing }: CardProps) {
-  const [note, setNote] = useState('')
-  const [noting, setNoting] = useState(false)
+  const [note, setNoteState] = useState(() => getDraft(i.id))
+  const [noting, setNoting] = useState(() => getDraft(i.id) !== '')
+  const setNote = (t: string) => {
+    setNoteState(t)
+    setDraft(i.id, t)
+  }
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // rules 8: a tier the policy marks consequential takes the approver's credential again
@@ -151,6 +156,7 @@ export function ApprovalCard({ intent: i, vehicles, now, selected, onFocus, onDo
       if (action === 'approve' && stepUp) Object.assign(extra, await stepUpProof(step, { act: 'sign', intent: i.id }))
       setStep({ password: '' })
       const r = await intentAction(i.id, action, note, extra)
+      clearDraft(i.id)
       const last = r.intent.history[r.intent.history.length - 1]
       if (action === 'reject') onDone(`i${i.id} not sent: rejected by ${getOperator()}`, 'ok')
       else if (r.dispatched) onDone(`i${i.id} approved by ${getOperator()}${r.intent.approval?.self_approved ? ' (self-approval)' : ''} and sent`, 'ok')

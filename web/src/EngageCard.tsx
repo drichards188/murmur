@@ -1,4 +1,5 @@
 import { useCeilingReason } from './policy'
+import { clearDraft, getDraft, setDraft } from './drafts'
 import { useEffect, useRef, useState } from 'react'
 import type { ApproveExtra, Check, Intent } from './decisions'
 import { fmtDuration, getOperator, intentAction, StepUpNeeded, stepsUp, useOperator, useOperators } from './decisions'
@@ -539,8 +540,12 @@ function Signatures({ view, needed, now, agent }: { view: Intent['engage']; need
  *  Reject and "Show the plan to sign" alike, side by side; the plan the engine shows, then Sign
  *  inside it, never where the first button was. */
 export function EngageCard({ intent: i, vehicles, now, selected, onFocus, onDone, onReplace }: CardProps) {
-  const [note, setNote] = useState('')
-  const [noting, setNoting] = useState(false)
+  const [note, setNoteState] = useState(() => getDraft(i.id))
+  const [noting, setNoting] = useState(() => getDraft(i.id) !== '')
+  const setNote = (t: string) => {
+    setNoteState(t)
+    setDraft(i.id, t)
+  }
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // rules 8: every engagement signature re-enters the signer's credential (credentials run),
@@ -654,6 +659,7 @@ export function EngageCard({ intent: i, vehicles, now, selected, onFocus, onDone
       setShown(null)
       setStep({ password: '' })
       const r = await intentAction(i.id, action, note, extra)
+      clearDraft(i.id)
       const last = r.intent.history[r.intent.history.length - 1]
       if (action === 'reject') onDone(`i${i.id} engagement rejected by ${getOperator()}`, 'ok')
       else if (r.intent.state === 'pending_approval') onDone(`i${i.id} signed by ${getOperator()} (${(r.intent.concurrences?.length ?? 0)} of ${needed}); another approver must sign`, 'ok')
