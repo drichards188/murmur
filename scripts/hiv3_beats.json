@@ -1,0 +1,18 @@
+{
+ "_note": "Boundaries are situation seconds (t_s in situation.jsonl). speed 1 = real time.",
+ "tail_s": 0,
+ "beats": [
+  {"from": 11.7, "to": 76,  "speed": 8,   "caption": "Simulation only. Two range targets lie at anchor west of the Golden Gate Bridge. HUNTER 1 patrols; HIVE 1 is the launcher vessel."},
+  {"from": 76,   "to": 86,  "speed": 1.4, "caption": "A scripted range planner declares both targets hostile for a drill. In a real use of this chain, a person makes this call."},
+  {"from": 86,   "to": 94,  "speed": 1.2, "caption": "A scripted agent nominates a 6-round salvo from HIVE 1 on target A. The nomination waits for human approval; nothing fires yet."},
+  {"from": 94,   "to": 101, "speed": 1,   "caption": "Two separate operators must sign. The first signs, then the second. With 2 of 2 signatures the order is approved and HIVE 1 moves to its firing position."},
+  {"from": 101,  "to": 112, "speed": 4,   "caption": "HIVE 1 transits to its firing position."},
+  {"from": 112,  "to": 125, "speed": 2,   "caption": "Rounds are released one at a time. Each round is re-checked against the live picture before it goes."},
+  {"from": 125,  "to": 134, "speed": 1.3, "caption": "All 6 rounds are out. A second nomination is raised on target B and again waits for approval."},
+  {"from": 134,  "to": 140, "speed": 1,   "caption": "Two signatures again. The second order is approved and dispatched."},
+  {"from": 140,  "to": 151, "speed": 4,   "caption": "HIVE 1 moves to fire on target B."},
+  {"from": 151,  "to": 160, "speed": 1,   "caption": "Rounds are released, then an operator orders Cease. The salvo stops after 3 of 6 rounds."},
+  {"from": 160,  "to": 220, "speed": 12,  "caption": "Assessment window: the system watches where the rounds landed."},
+  {"from": 220,  "to": 234, "speed": 1.5, "caption": "Both engagements are assessed and recorded in the audit log. The run ends here."}
+ ]
+}

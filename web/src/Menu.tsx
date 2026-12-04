@@ -234,7 +234,7 @@ export function Menu({ state, received, lost, onUpdate, onReturn }: MenuProps) {
                   ))}
                 </h1>
                 <p className="mm-sub">Multi-domain swarm C2</p>
-                <p className="mm-pitch">One operator over autonomous vehicles in the air, on the ground, on and under the water: built to measure whether human judgment over consequential decisions stays meaningful.</p>
+                <p className="mm-pitch">One operator over autonomous vehicles in the air, on the ground, on and under the water: a place for the public to develop informed opinions on how automation at scale can and should be controlled by people.</p>
               </div>
               <nav className="mm-list" aria-label="Scenarios" onKeyDown={onListKey}>
                 {tutorial && <TutorialOffer s={tutorial} cur={cur} seen={tutSeen} onStarted={tutStarted} onUpdate={onUpdate} onReturn={onReturn} onDetails={() => setSelId(tutorial.id)} />}
