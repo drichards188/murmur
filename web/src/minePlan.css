@@ -1,0 +1,31 @@
+.mine-plan, .mine-inputs, .weapon-choice {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--text-body);
+  overflow-wrap: anywhere;
+}
+.mine-plan {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 10px;
+  margin: 6px 0;
+}
+.mine-plan svg { width: 100%; color: #c49bff; background: #111923; border-radius: 3px; }
+.mine-plan .ok > b { color: var(--ok); }
+.mine-plan .bad > b { color: var(--bad); }
+.mine-plan summary { cursor: pointer; }
+.mine-detail { margin-top: 3px; }
+.mine-pos { font: var(--text-label)/var(--leading-label) var(--font-data); }
+.mine-inputs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.mine-inputs label { display: grid; gap: 4px; }
+.mine-inputs label:first-child { grid-column: 1 / -1; }
+.mine-inputs :is(input, select), .weapon-choice select {
+  width: 100%; min-width: 0; padding: 6px; color: var(--text);
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 4px;
+}
+.weapon-choice { margin: 8px 0; }
+.taskform .seg.has-mines { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.taskform.lay-form { overflow-y: auto; min-height: 0; }
+.taskform.lay-form > * { flex-shrink: 0; }

@@ -297,6 +297,7 @@ export default function App({ onMenu }: { onMenu?: () => void }) {
     () => (showCoverage ? buildStationLayers(coverageGrid?.sources.ground_stations ?? []) : []),
     [showCoverage, coverageGrid],
   )
+  const [plannedMines, setPlannedMines] = useState<LngLat[]>()
   const [linkRoute, setLinkRoute] = useState<LinkRouteDrawing | null>(null)
   const [mapView, setMapView] = useState<{ center: LngLat; bounds: [number, number, number, number]; zoom: number } | null>(null)
   // bd murmur-vr17: every animated effect at once by default (each its own toggle), and a colour
@@ -537,11 +538,12 @@ export default function App({ onMenu }: { onMenu?: () => void }) {
   // rules 21: the identify draft on the map: its orbit's ring on the target where it is now, a
   // line from the vehicle
   const mapDraft = useMemo<Draft>(() => {
+    if (draft.mode === 'lay') return { ...draft, plannedMines }
     if (draft.mode !== 'identify' || !draft.track || selected.size !== 1) return draft.mode === 'identify' ? { ...draft, center: null } : draft
     const t = tracks?.tracks.find((x) => x.id === draft.track)
     const v = vehicles.find((x) => selected.has(x.uid))
     return { ...draft, center: t ? trackPredicted(t, now()) : null, from: v?.position ?? null }
-  }, [draft, tracks, vehicles, selected, now])
+  }, [draft, tracks, vehicles, selected, now, plannedMines])
   // engagements in play (and the form's draft) on the map: paths, effect, keep-out, ellipse
   const allIntents = decisions?.intents
   const impactNowMs = now()
@@ -1010,7 +1012,7 @@ export default function App({ onMenu }: { onMenu?: () => void }) {
       }
       // an orbit's centre or a patrol's waypoint is for the vehicles selected: none, no draft
       if (selected.size === 0) return
-      setDraft((d) => (d.mode === 'orbit' ? { ...d, center: p } : d.mode === 'patrol' || d.mode === 'transit' ? { ...d, route: [...d.route, p] } : d))
+      setDraft((d) => (d.mode === 'orbit' ? { ...d, center: p } : d.mode === 'patrol' || d.mode === 'transit' || (d.mode === 'lay' && d.route.length < 20) ? { ...d, route: [...d.route, p] } : d))
     },
     [drawing, selected],
   )
@@ -1618,7 +1620,7 @@ export default function App({ onMenu }: { onMenu?: () => void }) {
     ),
     command: (
       <ErrorBoundary name="Task panel" className="slot tasking">
-        <TaskPanel vehicles={vehicles} historyVehicles={allVehicles} groupLabel={groupLabel} selected={selected} draft={draft} setDraft={setDraft} taskings={taskings} pendingIds={pendingIds} onInbox={openIntent} space={spaceRuns} now={now} onLinkRoute={setLinkRoute} intents={allIntents} />
+        <TaskPanel onMines={setPlannedMines} loadouts={weaponsByUid} vehicles={vehicles} historyVehicles={allVehicles} groupLabel={groupLabel} selected={selected} draft={draft} setDraft={setDraft} taskings={taskings} pendingIds={pendingIds} onInbox={openIntent} space={spaceRuns} now={now} onLinkRoute={setLinkRoute} intents={allIntents} />
       </ErrorBoundary>
     ),
     // the nomination form (Phase E) takes the rail while open: the map keeps its preview and the

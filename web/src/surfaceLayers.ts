@@ -32,7 +32,8 @@ export interface SurfaceScale {
 export interface DraftShape {
   /** `identify` (rules 21): the target's orbit ring at `center`, a line from `from`; `transit`
    *  (rules 34): an open route, held at its end */
-  mode: 'orbit' | 'patrol' | 'transit' | 'identify' | null
+  mode: 'orbit' | 'patrol' | 'transit' | 'lay' | 'identify' | null
+  plannedMines?: LngLat[]
   center: LngLat | null
   radius: number
   route: LngLat[]
@@ -286,7 +287,7 @@ export function buildSurfaceLayers(input: SurfaceInput, scale: SurfaceScale) {
       const r = t.params.route
       line([...r, r[0]], lineColor, 2, dash)
       pts.push(...r)
-    } else if (t.task === 'transit' && t.params.route) {
+    } else if ((t.task === 'transit' || t.task === 'lay') && t.params.route) {
       // rules 34: flown once, held at its end (no loop back)
       const r = t.params.route
       if (r.length > 1) line(r, lineColor, 2, dash)
@@ -306,6 +307,11 @@ export function buildSurfaceLayers(input: SurfaceInput, scale: SurfaceScale) {
   if (dr.mode === 'orbit' && dr.center) {
     line(circle(dr.center, dr.radius), DRAFT, 2, [1, 1.5])
     d.marks.push({ at: at(dr.center), color: DRAFT, radius: 9, stroke: 2 })
+  }
+  if (dr.mode === 'lay' && dr.route.length) {
+    if (dr.route.length > 1) line(dr.route, DRAFT, 2, [2, 2])
+    for (const p of dr.route) d.marks.push({ at: at(p), color: DRAFT, radius: 4, stroke: 1 })
+    for (const p of dr.plannedMines ?? []) d.marks.push({ at: at(p), color: PREVIEW, radius: 8, stroke: 2 })
   }
   if (dr.mode === 'patrol' && dr.route.length) {
     line(dr.route.length > 2 ? [...dr.route, dr.route[0]] : dr.route, DRAFT, 2, [1, 1.5])

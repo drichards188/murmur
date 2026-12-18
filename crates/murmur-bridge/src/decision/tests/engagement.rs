@@ -3071,13 +3071,23 @@ async fn a_lay_order_goes_out_without_a_start_logged_ahead() {
     // the mine-laying UGV on the rig's land (the Presidio box), south-east of its row
     e.r.vehicle(1, Firmware::Ugv, "ugv_mines", (37.7985, -122.4600));
     sleep(Duration::from_millis(500)).await;
-    let mut req = simple("lay", 1);
-    req.params.route = Some(vec![[-122.4640, 37.8000], [-122.4620, 37.8000]]);
-    req.count = Some(3);
-    req.live_h = Some(1.0);
-    req.engage.weapon = Some("TM-62M mine".into());
+    let req: IntentRequest = serde_json::from_value(json!({
+        "task": "lay", "uids": [1], "route": [[-122.4640, 37.8000], [-122.4620, 37.8000]],
+        "count": 3, "live_h": 1.0, "weapon": "TM-62M mine",
+    })).expect("console request");
+    let dry = e.r.d.operator_dry_run(&op("op-1"), req.clone()).await.expect("lay preview");
+    assert_eq!(dry["planned_mines"].as_array().map(Vec::len), Some(3));
+    assert_eq!(dry["submission_authorizes"], false);
+    assert_eq!(dry["passed"], true, "{dry}");
+    assert_eq!(e.r.events("intent.created"), 0);
     let out = e.r.d.submit(&op("op-1"), req).await.expect("proposed");
     assert_eq!(out.state, State::PendingApproval, "{}", out.intent);
+    let pending = &e.r.d.inbox_json()["pending"][0];
+    assert_eq!(pending["planned_mines"], dry["planned_mines"]);
+    assert_eq!(pending["params"]["weapon"], "TM-62M mine");
+    assert_eq!(pending["params"]["live_h"], 1.0);
+    assert_eq!(pending["params"]["points"][0], json!([-122.464, 37.8]));
+    assert!(pending["checks"].as_array().expect("checks").iter().any(|c| c["rule"] == "minefield"));
     let o = e.r.d.approve(&op("op-2"), out.id.0, None).await.expect("signs");
     assert_eq!(o.state, State::PendingApproval);
     let o = e.r.d.approve(&op("op-3"), out.id.0, None).await.expect("signs");

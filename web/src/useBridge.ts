@@ -177,12 +177,16 @@ export interface TaskRequest {
   target?: number
   track?: string
   standoff_m?: number
+  weapon?: string
+  count?: number
+  live_h?: number
   /** rules 34: how a group order's members share it (what the person set; the engine fills the
    *  rest) */
   group?: GroupSpec
 }
 
-/** What POST /api/tasks answers: 200 dispatched (with `authorization` when the task was in
+/** Lay uses POST /api/intents (201 pending approval). Other tasks use
+ *  POST /api/tasks: 200 dispatched (with `authorization` when the task was in
  *  a human tier and sending it was the operator's own approval); 202 waiting for approval
  *  (`dispatched` is false and `intent_id` names the inbox item; a tier where the sender may
  *  not authorize their own task); 422 refused by the rules (TaskRefused). */
@@ -208,7 +212,7 @@ export class TaskRefused extends Error {
 }
 
 export async function sendTask(req: TaskRequest): Promise<TaskAnswer & { status: number }> {
-  const res = await operatorFetch('/api/tasks', {
+  const res = await operatorFetch(req.task === 'lay' ? '/api/intents' : '/api/tasks', {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...operatorHeaders(getOperator()) },
     body: JSON.stringify(req),
@@ -217,6 +221,12 @@ export async function sendTask(req: TaskRequest): Promise<TaskAnswer & { status:
   if (!res.ok) {
     if (res.status === 422 && body.intent) throw new TaskRefused(body.detail ?? 'refused', body.intent)
     throw new Error(body.detail ?? `bridge returned ${res.status}`)
+  }
+  // Lay carries fields only the intent endpoint reads. It returns the intent itself.
+  if (req.task === 'lay') {
+    const i: Intent = body.intent
+    if (i.state !== 'pending_approval') throw new TaskRefused(i.history.at(-1)?.reason ?? 'Minefield refused', i)
+    return { status: res.status, intent_id: i.id, state: i.state, expires_t: i.expires_t, detail: 'Awaiting signatures in the Inbox.' }
   }
   return { ...body, status: res.status }
 }

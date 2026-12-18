@@ -78,6 +78,8 @@ export function afterText(kind: string): string | null {
   switch (kind) {
     case 'orbit':
       return 'Each flies to the circle and orbits it until another order replaces it.'
+    case 'lay':
+      return 'It follows the line once, lays the mines and returns home.'
     case 'patrol':
       return 'Each flies the route and loops it until another order replaces it.'
     case 'transit':

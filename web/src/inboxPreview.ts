@@ -1,6 +1,6 @@
 /// <reference types="geojson" />
 import type { Intent } from './decisions'
-import { circle } from './geo'
+import { circle } from './geo.ts'
 import type { LngLat, Vehicle } from './types'
 
 type FC = GeoJSON.FeatureCollection
@@ -28,6 +28,10 @@ export function previewFeatures(pending: Intent[], vehicles: Vehicle[], selected
       line(circle(p.center, p.radius_m ?? 200), 'path')
       point(p.center, '')
       first = p.center
+    } else if (i.kind === 'lay' && p.points?.length) {
+      if (p.points.length > 1) line(p.points, 'path')
+      for (const q of i.planned_mines ?? p.points) point(q, '')
+      first = p.points[0]
     } else if (i.kind === 'patrol' && p.route && p.route.length) {
       line(p.route.length > 2 ? [...p.route, p.route[0]] : p.route, 'path')
       p.route.forEach((q, k) => point(q, String(k + 1)))
@@ -82,6 +86,7 @@ export function intentPoints(i: Intent, vehicles: Vehicle[]): LngLat[] {
     pts.push(...circle(p.center, p.radius_m ?? 200).filter((_, k) => k % 8 === 0))
   }
   if (p.route) pts.push(...p.route)
+  if (i.kind === 'lay' && p.points) pts.push(...p.points)
   const ring = spaceRing(i)
   if (ring) pts.push(...ring)
   return pts

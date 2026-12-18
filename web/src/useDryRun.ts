@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { operatorFetch, operatorHeaders } from './auth'
 import { getOperator, type Check, type PolicyDecision } from './decisions'
 import type { OrderLink, OrderShape, PlannedRoutes, VehicleAt } from './coverage'
-import type { Vehicle } from './types'
+import type { LngLat, Vehicle } from './types'
 import type { TaskRequest } from './useBridge'
 import type { GroupPreview } from './groupOrders'
 
@@ -10,6 +10,7 @@ import type { GroupPreview } from './groupOrders'
  *  legs the planner routes (rules 22, `routes`) and the predicted link along each vehicle's route
  *  (`link_coverage`, information only). */
 export interface DryRunAnswer {
+  planned_mines?: LngLat[]
   checks: Check[]
   passed: boolean
   policy: PolicyDecision | null

@@ -1549,10 +1549,10 @@ impl Decision {
     /// a situation's runner asks before a scripted id submits an opening order, and sends such
     /// an order to a person instead.
     pub async fn operator_dry_run(&self, by: &Actor, req: IntentRequest) -> Result<Value, DecisionError> {
-        if !matches!(req.task.as_str(), "orbit" | "patrol" | "hold" | "rtl" | "track" | "identify" | "transit") {
+        if !matches!(req.task.as_str(), "orbit" | "patrol" | "hold" | "rtl" | "track" | "identify" | "transit" | "lay") {
             return Err(DecisionError::new(
                 422,
-                "an operator's dry run takes a vehicle task (orbit, patrol, hold, rtl, track, identify, transit)",
+                "an operator's dry run takes a vehicle task (orbit, patrol, hold, rtl, track, identify, transit, lay)",
             ));
         }
         self.check_vehicle_task(&req)?;
@@ -1568,6 +1568,7 @@ impl Decision {
                 .map_err(engine_err)?
         };
         let mut v = serde_json::to_value(&preview).unwrap_or(Value::Null);
+        add_mine_preview(&mut v, &task);
         v["operator"] = json!(by.operator().as_str());
         v["submission_authorizes"] = json!(preview.would_reach == State::Approved);
         v["note"] = json!("a dry run: nothing was created or logged");
@@ -3051,6 +3052,7 @@ impl Decision {
                 .into_iter()
                 .map(|i| {
                     let mut v = intent_json(i, None, self.tol());
+                    add_mine_preview(&mut v, &i.spec().task);
                     v["why"] = json!(why_human(i));
                     if let Some(w) = &world
                         && let Some(e) = self.engage_view(&core, i, w)
@@ -3244,6 +3246,14 @@ fn intent_json(i: &Intent, tasking_id: Option<u64>, compact_space: Option<u32>) 
         v["space"] = s;
     }
     v
+}
+
+/// Use the same positions as the engine for both a draft and a pending signature.
+/// These points are planned, never part of the live minefield feed.
+fn add_mine_preview(v: &mut Value, task: &Task) {
+    if let Task::Lay { points, count, .. } = task {
+        v["planned_mines"] = json!(murmur_decide::mines::mine_points(points, *count));
+    }
 }
 
 /// For an intent its submitter authorized at submission: who, which policy tier asked for

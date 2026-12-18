@@ -1,7 +1,9 @@
+import { useAuth } from './auth'
+import { MinePlan } from './MinePlan'
 import { WithdrawOrder } from './CancelOrder'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import type { ApproveExtra, Check, Intent } from './decisions'
-import { fmtDuration, getOperator, intentAction, StepUpNeeded, stepsUp, useOperator } from './decisions'
+import { fmtDuration, getOperator, intentAction, StepUpNeeded, stepsUp, useOperator, useOperators } from './decisions'
 import { ChecksFold } from './Bluf'
 import { RefusalFold } from './RefusalFold'
 import { RationaleText } from './Rationale'
@@ -127,6 +129,19 @@ export function ApprovalCard({ intent: i, vehicles, now, selected, onFocus, onDo
   const [stepUpError, setStepUpError] = useState(false)
   const [operator] = useOperator()
   const selfApproval = i.source.kind === 'human' && i.source.id === operator
+  const operators = useOperators()
+  const auth = useAuth()
+  const hasAuthority = auth.auth === 'credentials' ? auth.engage : operators.engage.includes(operator)
+  const lay = i.kind === 'lay'
+  const signed = i.concurrences?.map((a) => a.by) ?? []
+  const needed = i.policy?.approvers ?? 2
+  const cannotSign = !lay ? null
+    : selfApproval ? 'The proposer cannot sign.'
+    : signed.includes(operator) ? 'You already signed this field.'
+    : !hasAuthority ? 'Only operators with engagement authority can sign.'
+    : !i.planned_mines?.length || i.planned_mines.length !== i.params.count || !i.params.points?.length ? 'Field preview unavailable.'
+    : !i.checks.some((c) => c.rule === 'minefield' && c.outcome === 'pass') ? 'No passing minefield check.'
+    : null
   const expired = i.expires_t != null && i.expires_t <= now()
   const checks = [...i.checks].sort((a, b) => OUTCOME_ORDER[a.outcome] - OUTCOME_ORDER[b.outcome])
   // evaluation instrumentation (operatorView.ts): the card opened, closed or was decided
@@ -141,6 +156,7 @@ export function ApprovalCard({ intent: i, vehicles, now, selected, onFocus, onDo
   }, [i.id])
 
   const act = async (action: 'approve' | 'reject') => {
+    if (action === 'approve' && cannotSign) return
     setBusy(true)
     setError(null)
     view.current.decided = true
@@ -154,7 +170,10 @@ export function ApprovalCard({ intent: i, vehicles, now, selected, onFocus, onDo
       const r = await intentAction(i.id, action, note, extra)
       const last = r.intent.history[r.intent.history.length - 1]
       if (action === 'reject') onDone(`i${i.id} not sent: rejected by ${getOperator()}`, 'ok')
-      else if (r.dispatched) onDone(`i${i.id} approved by ${getOperator()}${r.intent.approval?.self_approved ? ' (self-approval)' : ''} and sent`, 'ok')
+      else if (lay && r.intent.state === 'pending_approval') {
+        setBusy(false)
+        onDone(`i${i.id} signed by ${operator}. Waiting for another signature.`, 'ok')
+      } else if (r.dispatched) onDone(`i${i.id} approved by ${getOperator()}${r.intent.approval?.self_approved ? ' (self-approval)' : ''} and sent`, 'ok')
       else onDone(`i${i.id} ${r.intent.state}: ${last?.reason ?? ''}`, r.intent.state === 'voided' ? 'bad' : 'ok')
     } catch (e) {
       setStepUpError(e instanceof StepUpNeeded)
@@ -174,7 +193,7 @@ export function ApprovalCard({ intent: i, vehicles, now, selected, onFocus, onDo
   const hazards = callouts({
     facts: i.policy?.facts,
     extra: (i.why ?? []).slice(1),
-    selfApproval,
+    selfApproval: selfApproval && !lay,
     engaged: engaged.map((e) => e.id),
     name,
   })
@@ -207,6 +226,13 @@ export function ApprovalCard({ intent: i, vehicles, now, selected, onFocus, onDo
 
       <p className="ap-ask">{askSentence({ kind: i.kind, params: i.params as Record<string, unknown>, uids: i.uids, group: i.group }, fleet)}</p>
       {i.kind === 'collect' && <CollectDetails intent={i} />}
+      {lay && (
+        <>
+          <MinePlan points={i.params.points ?? []} mines={i.planned_mines} count={i.params.count} hours={i.params.live_h} checks={i.checks} />
+          <p className="hint">Signatures {signed.length} of {needed}{signed.length ? ` · ${signed.join(', ')}` : ''}. The bridge checks the field again before dispatch.</p>
+          {cannotSign && <p className="hint">{cannotSign}</p>}
+        </>
+      )}
 
       <dl className="ap-rows">
         <dt>Now</dt>
@@ -311,11 +337,11 @@ export function ApprovalCard({ intent: i, vehicles, now, selected, onFocus, onDo
           <button className="ap-btn" disabled={busy || expired} onClick={() => act('reject')}>
             {DONT_SEND}
           </button>
-          <button className="ap-btn" disabled={busy || expired || (stepUp && !stepUpReady(step))} onClick={() => act('approve')}>
-            {engaged.length ? `${sendLabel(i.kind)} and stop engagement i${engaged.map((e) => e.id).join(', i')}` : sendLabel(i.kind)}
+          <button className="ap-btn" disabled={busy || expired || !!cannotSign || (stepUp && !stepUpReady(step))} onClick={() => act('approve')}>
+            {lay ? `Sign minefield (${signed.length + 1} of ${needed})` : engaged.length ? `${sendLabel(i.kind)} and stop engagement i${engaged.map((e) => e.id).join(', i')}` : sendLabel(i.kind)}
           </button>
         </div>
-        {stepUp && (
+        {stepUp && !cannotSign && (
           <StepUpField
             passwordLabel="Consequential: your password to approve"
             purpose="to sign this approval"
@@ -327,7 +353,7 @@ export function ApprovalCard({ intent: i, vehicles, now, selected, onFocus, onDo
             onEnter={() => !expired && void act('approve')}
           />
         )}
-        <p className="ap-leave">{NOTHING_SENT}</p>
+        <p className="ap-leave">{lay ? 'Only the last signature can send this order.' : NOTHING_SENT}</p>
         {error && <p className="error ix-error">{error}</p>}
       </footer>
     </article>
@@ -337,6 +363,6 @@ export function ApprovalCard({ intent: i, vehicles, now, selected, onFocus, onDo
 /** Distance from a vehicle to where the task starts, when the task has a place. */
 function startM(i: Intent, v: Vehicle | undefined): number | null {
   if (!v?.position) return null
-  const start = i.params.center ?? i.params.route?.[0]
+  const start = i.params.center ?? i.params.route?.[0] ?? i.params.points?.[0]
   return start ? distanceM(v.position, start) : null
 }

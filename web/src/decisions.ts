@@ -90,6 +90,9 @@ export function tierLabel(tier: string) {
 }
 
 export type IntentParams = {
+  points?: LngLat[]
+  count?: number
+  live_h?: number
   center?: LngLat
   radius_m?: number
   route?: LngLat[]
@@ -103,6 +106,7 @@ export interface Intent {
   /** rules 29: `handover`, the previous watch's order the fleet file handed over at the start (id: that file) */
   source: { kind: 'human' | 'agent' | 'handover'; id: string }
   kind: string
+  planned_mines?: LngLat[]
   params: IntentParams
   uids: string[]
   constraints: { reserve_pct?: number; duration_s?: number }

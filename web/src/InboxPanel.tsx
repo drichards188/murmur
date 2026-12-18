@@ -452,7 +452,7 @@ export function InboxPanel({ banners, decisions, vehicles, now, tab, setTab, sel
     } else {
       items.push({
         key: `i${i.id}`,
-        rank: RANK.approval,
+        rank: i.kind === 'lay' ? RANK.signing : RANK.approval,
         sort: left(i),
         node: (
           <ApprovalCard

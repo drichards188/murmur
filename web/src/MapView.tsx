@@ -48,7 +48,8 @@ import { fitRight } from './dock'
 export interface Draft {
   /** `identify` (rules 21): one vehicle sent to identify the track `track`, picked on the map;
    *  `transit` (rules 34): a route flown once and held at its end */
-  mode: 'orbit' | 'patrol' | 'transit' | 'identify' | null
+  mode: 'orbit' | 'patrol' | 'transit' | 'lay' | 'identify' | null
+  plannedMines?: LngLat[]
   center: LngLat | null
   radius: number
   route: LngLat[]

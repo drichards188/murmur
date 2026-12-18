@@ -1,5 +1,7 @@
 // Checks for approvalText.ts: the ask sentence per kind, the button names.
 import assert from 'node:assert/strict'
+import { previewFeatures, intentPoints } from './inboxPreview.ts'
+import type { Intent } from './decisions'
 import { askSentence, DONT_SEND, placeLine, sendLabel, subjectOf, type AskFleet } from './approvalText.ts'
 
 const fleet: AskFleet = {
@@ -36,4 +38,14 @@ assert.equal(placeLine({ kind: 'hold', params: {}, uids: [] }), null)
 assert.equal(sendLabel('patrol'), 'Send the patrol')
 assert.equal(sendLabel('something'), 'Send the order')
 assert.equal(DONT_SEND, "Don't send")
+// A lay order stores the open route as points. Mark the engine's planned mines, not the bends.
+const lay = { id: 2, kind: 'lay', params: { points: ring }, uids: ['4'], planned_mines: [ring[0], ring[2]] } as Intent
+assert.deepEqual(intentPoints(lay, []), ring)
+const field = previewFeatures([lay], [], 2).features
+assert.deepEqual(field.map((f) => f.geometry), [
+  { type: 'LineString', coordinates: ring },
+  { type: 'Point', coordinates: ring[0] },
+  { type: 'Point', coordinates: ring[2] },
+])
+assert.ok(field.every((f) => f.properties?.sel))
 console.log('approvalText.check ok')

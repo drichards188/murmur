@@ -170,7 +170,7 @@ export interface Op {
 }
 
 /** rules 34: `transit`, a route flown once and held at its end by the vehicle's type */
-export type TaskKind = 'orbit' | 'patrol' | 'hold' | 'rtl' | 'track' | 'transit'
+export type TaskKind = 'orbit' | 'patrol' | 'hold' | 'rtl' | 'track' | 'transit' | 'lay'
 
 export interface Tasking {
   id: number

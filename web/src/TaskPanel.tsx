@@ -1,6 +1,8 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { EMPTY_ROUTE, planDrawing, routeDrawing, type LinkRouteDrawing } from './coverage'
 import { CancelOrder, EarlierOrders } from './CancelOrder'
+import { MinePlan } from './MinePlan'
+import type { Loadouts } from './vehicleException'
 import { DryRun } from './DryRun'
 import { useDryRun } from './useDryRun'
 import type { Draft } from './MapView'
@@ -28,6 +30,8 @@ import { oneCardPerOrder, orderCard } from './orderCard'
 import { opWord, opWordIsBad, orderOver } from './orderWords'
 
 interface Props {
+  loadouts: Loadouts
+  onMines: (points?: Draft['route']) => void
   vehicles: Vehicle[]
   /** Keep names in completed commands after a spent vehicle leaves the live fleet. */
   historyVehicles?: Vehicle[]
@@ -58,6 +62,7 @@ const TASKS: { kind: PanelKind; label: string; hint: string }[] = [
   { kind: 'orbit', label: 'Orbit', hint: 'Click the map to set the orbit center.' },
   { kind: 'patrol', label: 'Patrol', hint: 'Click the map to add waypoints; the route loops.' },
   { kind: 'transit', label: 'Transit', hint: 'Click the map to add points: it flies the route once and holds at its end.' },
+  { kind: 'lay', label: 'Lay', hint: 'Click the map to draw an open line of up to 20 points. One point lays one mine.' },
   { kind: 'hold', label: 'Hold', hint: 'Planes loiter in place, boats hold position.' },
   { kind: 'rtl', label: 'Return', hint: 'Each returns to where it launched.' },
   { kind: 'track', label: 'Track', hint: 'Select one antenna tracker and the one vehicle it should point at.' },
@@ -195,7 +200,7 @@ const TaskingCard = memo(
     a.open === b.open && a.onOpen === b.onOpen && a.minute === b.minute,
 )
 
-export function TaskPanel({ vehicles, historyVehicles = vehicles, groupLabel = null, selected, draft, setDraft, taskings, pendingIds, onInbox, space, now, onLinkRoute, intents }: Props) {
+export function TaskPanel({ loadouts, onMines, vehicles, historyVehicles = vehicles, groupLabel = null, selected, draft, setDraft, taskings, pendingIds, onInbox, space, now, onLinkRoute, intents }: Props) {
   const runs = space?.runs ?? []
   const scen = now ? scenarioNow(space, now) : null
   // rules 21: an identify order's taskings (its orbit each time it moved with its track, then the
@@ -285,15 +290,25 @@ export function TaskPanel({ vehicles, historyVehicles = vehicles, groupLabel = n
   const orbit = orbitRange(selVehicles, limits)
   const offered = availableTasks(selVehicles, limits)
   const selKey = sel.join(',')
+  const mines = sel.length === 1 ? loadouts.get(sel[0])?.filter((w) => w.kind === 'mine' && !w.inert) ?? [] : []
+  const [mineName, setMineName] = useState('')
+  const [countText, setCount] = useState('')
+  const [hoursText, setHours] = useState('')
+  const mine = mineName ? mines.find((w) => w.name === mineName) : mines[0]
+  const count = Number(countText)
+  const hours = Number(hoursText)
+  const maxCount = Math.min(100, mine?.left ?? 0)
+  const layReady = draft.route.length > 0 && draft.route.length <= 20 && (draft.route.length > 1 || count === 1)
+    && Number.isInteger(count) && count > 0 && count <= maxCount
+    && Number.isFinite(hours) && hours > 0 && hours <= (mine?.persist_h ?? Infinity)
   // whether the selection can take `k`: identify sends exactly one vehicle (its camera's reach is
   // the bridge's to judge, below)
-  const can = (k: PanelKind) =>
-    k === 'identify'
-      ? sel.length === 1
-      : // rules 34: whatever patrols transits
-        k === 'transit'
-        ? groupOrders && (offered == null || offered.has('patrol'))
-        : offered == null || offered.has(k)
+  const can = (k: PanelKind) => {
+    if (k === 'lay') return mines.length > 0
+    if (k === 'identify') return sel.length === 1
+    if (k === 'transit') return groupOrders && (offered == null || offered.has('patrol'))
+    return offered == null || offered.has(k)
+  }
   // rules 21: the identify target's answer for the one vehicle selected (why it can't go, or its
   // orbit, time and link)
   const idTrack = kind === 'identify' && sel.length === 1 ? (draft.track ?? null) : null
@@ -309,11 +324,14 @@ export function TaskPanel({ vehicles, historyVehicles = vehicles, groupLabel = n
   // a new selection gets that platform's own defaults: its typical orbit, and a task it can do;
   // none selected, no order to draw, so nothing of one stays on the map
   useEffect(() => {
+    setMineName('')
+    setCount('')
+    setHours('')
     if (!sel.length) {
       setDraft({ ...draft, center: null, route: [], track: null, note: null })
       return
     }
-    setDraft({ ...draft, radius: orbit.value, track: null, note: null })
+    setDraft({ ...draft, radius: orbit.value, route: kind === 'lay' ? [] : draft.route, track: null, note: null })
     setGrp({})
     if (!can(kind)) {
       const next = TASKS.find((t) => can(t.kind))?.kind
@@ -328,7 +346,13 @@ export function TaskPanel({ vehicles, historyVehicles = vehicles, groupLabel = n
     setError(null)
     setIdSent(null)
     setGrp({})
-    setDraft({ ...draft, mode: k === 'orbit' || k === 'patrol' || k === 'transit' || k === 'identify' ? k : null, track: null, note: null })
+    setDraft({
+      ...draft,
+      mode: k === 'orbit' || k === 'patrol' || k === 'transit' || k === 'identify' || k === 'lay' ? k : null,
+      route: (kind === 'lay') !== (k === 'lay') ? [] : draft.route,
+      track: null,
+      note: null,
+    })
   }
   // rules 34: a group order's options, for a kind that spreads over more than one vehicle
   const spreads = SPREADS[kind] ?? []
@@ -362,7 +386,7 @@ export function TaskPanel({ vehicles, historyVehicles = vehicles, groupLabel = n
     can(kind) &&
     (kind !== 'orbit' || radiusOk) &&
     lanesOk &&
-    (kind === 'orbit'
+    (kind === 'lay' ? layReady : kind === 'orbit'
       ? draft.center != null
       : kind === 'patrol'
         ? draft.route.length >= 2
@@ -384,16 +408,23 @@ export function TaskPanel({ vehicles, historyVehicles = vehicles, groupLabel = n
             ...(kind === 'track' ? { target: others[0] } : {}),
             ...(kind === 'orbit' ? { center: draft.center!, radius: draft.radius } : {}),
             ...(kind === 'patrol' || kind === 'transit' ? { route: draft.route } : {}),
+            ...(kind === 'lay' ? { route: draft.route, count, live_h: hours, weapon: mine?.name } : {}),
             ...(kind === 'identify' ? { track: draft.track! } : {}),
             ...(groupSpec ? { group: groupSpec } : {}),
           }
         : null,
     // the selection by its key; the rest as drafted
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [ready, kind, selKey, draft.center, draft.radius, draft.route, draft.track, groupSpec],
+    [ready, kind, selKey, draft.center, draft.radius, draft.route, draft.track, groupSpec, count, hours, mine?.name],
   )
   // the dry run (checks, policy, predicted link) of the order while it stands; information only
   const dry = useDryRun(busy ? null : request, vehicles)
+  const planned = dry.error ? undefined : dry.answer?.planned_mines
+  useEffect(() => {
+    onMines(planned)
+    return () => onMines(undefined)
+  }, [onMines, planned])
+  const layChecked = dry.answer?.passed && !dry.error && planned?.length === count && dry.answer.checks.some((c) => c.rule === 'minefield' && c.outcome === 'pass')
   const linkRoute = useMemo(() => {
     const a = dry.answer
     // rules 34: a group's predicted link is along the group's own task, not each member's way to its
@@ -442,7 +473,7 @@ export function TaskPanel({ vehicles, historyVehicles = vehicles, groupLabel = n
   const kindWord = (TASKS.find((t) => t.kind === kind)?.label ?? kind).toUpperCase()
 
   const submit = async () => {
-    if (!request) return
+    if (!request || (kind === 'lay' && !layChecked)) return
     // rules 21: an identify order goes as an intent with its track (the task layer's route takes none)
     if (kind === 'identify' && draft.track) {
       setBusy(true)
@@ -464,7 +495,7 @@ export function TaskPanel({ vehicles, historyVehicles = vehicles, groupLabel = n
       const answer = await sendTask(request)
       if (answer.status === 202 && answer.intent_id != null && answer.state === 'queued') {
         setOutcome({ kind: 'queued', intentId: answer.intent_id, detail: answer.detail ?? '' })
-      } else if (answer.status === 202 && answer.intent_id != null) {
+      } else if (answer.state === 'pending_approval' && answer.intent_id != null) {
         setOutcome({ kind: 'wait', intentId: answer.intent_id, detail: answer.detail ?? '', expires_t: answer.expires_t ?? null })
       } else if (answer.authorization && answer.intent_id != null) {
         setOutcome({ kind: 'authorized', intentId: answer.intent_id, authorization: answer.authorization })
@@ -490,11 +521,11 @@ export function TaskPanel({ vehicles, historyVehicles = vehicles, groupLabel = n
               {sel.length > 6 ? selectionLine(selVehicles, groupLabel) : sel.map((s) => callsign(byUid.get(s) ?? { uid: s, kind: null })).join(' · ')}
             </span>
           </header>
-          <div className="taskform">
+          <div className={`taskform${kind === 'lay' ? ' lay-form' : ''}`}>
             {sel.length > 0 && (
               <>
-              <div className="seg wide">
-                {TASKS.filter((t) => t.kind !== 'transit' || groupOrders).map((t) => (
+              <div className={`seg wide${mines.length ? ' has-mines' : ''}`}>
+                {TASKS.filter((t) => (t.kind !== 'transit' || groupOrders) && (t.kind !== 'lay' || mines.length)).map((t) => (
                   <button
                     key={t.kind}
                     className={kind === t.kind ? 'on' : ''}
@@ -545,7 +576,31 @@ export function TaskPanel({ vehicles, historyVehicles = vehicles, groupLabel = n
                   Minimum {orbit.min.toLocaleString('en-US')} m: {sel.length === 1 ? 'its' : `${orbit.limitedBy}'s`} turning circle
                 </p>
               )}
-              {(kind === 'patrol' || kind === 'transit') && (
+              {kind === 'lay' && (
+                <>
+                  <div className="mine-inputs">
+                    <label>Mine
+                      <select value={mine?.name ?? ''} onChange={(e) => setMineName(e.target.value)}>
+                        {mines.map((w) => <option key={w.name} value={w.name} disabled={!w.left}>{w.name} · {w.left} left</option>)}
+                      </select>
+                    </label>
+                    <label>Count (max {maxCount})
+                      <input type="number" min={1} max={maxCount} step={1} value={countText} onChange={(e) => setCount(e.target.value)} />
+                    </label>
+                    <label>Live hours{mine?.persist_h ? ` (max ${mine.persist_h})` : ''}
+                      <input type="number" min={0} max={mine?.persist_h ?? undefined} step="any" value={hoursText} onChange={(e) => setHours(e.target.value)} />
+                    </label>
+                  </div>
+                  {mine && !mine.left && <p className="error">No mines left.</p>}
+                  {countText && mine?.left && (!Number.isInteger(count) || count < 1 || count > maxCount) ?
+                    <p className="error">Choose a whole number from 1 to {maxCount}.</p> : null}
+                  {hoursText && (hours <= 0 || hours > (mine?.persist_h ?? Infinity)) &&
+                    <p className="error">Enter a positive duration within the mine's live period.</p>}
+                  {draft.route.length === 1 && count > 1 && <p className="hint">Add a second point to space the mines along a line.</p>}
+                  {dry.answer && !dry.error && <MinePlan draft points={draft.route} mines={planned} count={count} hours={hours} checks={dry.answer.checks} />}
+                </>
+              )}
+              {(kind === 'patrol' || kind === 'transit' || kind === 'lay') && (
                 <div className="row">
                   <span className="muted">
                     {draft.route.length} {kind === 'transit' ? 'point' : 'waypoint'}
@@ -640,8 +695,8 @@ export function TaskPanel({ vehicles, historyVehicles = vehicles, groupLabel = n
                   )}
                 </fieldset>
               )}
-              <button className="primary" disabled={!ready || busy} onClick={submit} title={route?.text} aria-live="polite">
-                {kind === 'track'
+              <button className="primary" disabled={!ready || busy || (kind === 'lay' && !layChecked)} onClick={submit} title={route?.text} aria-live="polite">
+                {kind === 'lay' ? 'Propose minefield for signatures' : kind === 'track'
                   ? trackPair
                     ? `Point ${callsign(byUid.get(trackers[0])!)} at ${callsign(byUid.get(others[0])!)}`
                     : 'Select 1 tracker + 1 vehicle'
@@ -654,7 +709,7 @@ export function TaskPanel({ vehicles, historyVehicles = vehicles, groupLabel = n
               </>
             )}
             {error && <p className="error">{error}</p>}
-            {request && !outcome && <DryRun st={dry} vehicles={fleetRef.current} />}
+            {request && (!outcome || kind === 'lay') && <DryRun st={dry} vehicles={fleetRef.current} />}
             {outcome && (
               <TaskResult
                 outcome={outcome}

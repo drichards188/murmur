@@ -216,6 +216,11 @@ in three terminals (no emulator then). A second stack can run beside the default
 **Damage.** A vehicle that reports lost propulsion or weapons shows the loss in the fleet
 and on its map label. Open vehicle details for the first and latest report times.
 
+**Minefields.** Select one vehicle carrying mines and choose **Lay**. Draw the line on
+the map, enter the count and live hours per mine, and review the planned positions and
+minefield check. **Propose minefield for signatures** puts the plan in the Inbox. The
+proposer cannot sign. Each mine's live period starts when the vehicle lays it.
+
 Aircraft on the ground take off automatically as part of orbit and patrol (runway takeoff for
 planes, vertical for the VTOL and copters). Vehicles of one kind sharing a task are stacked in
 altitude (or depth, for subs) and spread around orbit circles.

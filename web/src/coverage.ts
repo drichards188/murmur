@@ -447,7 +447,7 @@ export function legPaths(order: OrderShape, v: VehicleAt, plan?: PlannedLegView[
     }
   }
   // rules 34: a transit's route, open; the way home from its end
-  if (order.task === 'transit' && order.route?.length) {
+  if ((order.task === 'transit' || order.task === 'lay') && order.route?.length) {
     const path: LngLat[] = []
     for (const [i, p] of order.route.entries()) {
       path.push(p)
