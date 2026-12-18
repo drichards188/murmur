@@ -207,6 +207,9 @@ pub struct VehicleSnapshot {
     pub home: Option<[f64; 2]>,
     pub link: LinkSnapshot,
     pub statustext: Vec<StatusText>,
+    /// Cumulative self-report, independent of the three most recent status lines.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub damage: Option<DamageReport>,
     /// Where the vehicle probably is while its link is silent (`crate::estimate`): set by the
     /// push frame for vehicles past their stale threshold, absent otherwise. Display only.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -945,6 +948,7 @@ impl Vehicle {
             mission_seq: self.mission_seq,
             home: self.home.map(|(lat, lon)| [round(lon, 6), round(lat, 6)]),
             link,
+            damage: self.damage,
             statustext: self
                 .statustext
                 .iter()

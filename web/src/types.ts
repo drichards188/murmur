@@ -90,6 +90,8 @@ export interface Vehicle {
   home: LngLat | null
   link: LinkHealth
   trail: [number, number, number][] // lon, lat, metres above mean sea level
+  /** Cumulative losses, with first and latest self-report on the bridge clock (seconds). */
+  damage?: { mobility: boolean; firepower: boolean; since: number; last: number }
   statustext: { t: number; severity: number; text: string }[]
   /** Where the vehicle probably is while its link is silent (bridge `estimate` module, murmur-4y9):
    *  present only past the stale threshold. A motion model from `t0`, evaluated here by

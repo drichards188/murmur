@@ -15,11 +15,12 @@ import { symbolSvg } from './symbols'
 import { orbitRange, usePlatformLimits } from './taskDefaults'
 import type { Estimate, Tasking, Vehicle } from './types'
 import { callsign, domainOf, isStale } from './types'
-import { exceptionOf, type ExceptionContext, NO_EXCEPTIONS } from './vehicleException'
+import { type LoadoutWeapon, exceptionOf, type ExceptionContext, NO_EXCEPTIONS } from './vehicleException'
 import { useFloatBar } from './floating'
 import { FloatGrip } from './FloatingPanel'
 
 interface Props {
+  weapons?: LoadoutWeapon[]
   v: Vehicle
   taskings: Tasking[]
   /** the intents the taskings carry out: what it is doing, in the words of its order */
@@ -74,47 +75,7 @@ function Fold({ summary, children }: { summary: string; children: React.ReactNod
 
 const pct = (x: number | null | undefined, digits = 0) => (x == null ? '–' : `${(x * 100).toFixed(digits)}%`)
 
-/** Rules 24 (bd murmur-lbw8.1): one weapon of an armed platform's loadout, as /api/loadouts
- *  serves it (the engine's rounds left). */
-interface Weapon {
-  name: string
-  kind: string
-  count: number
-  left: number
-  inert: boolean
-  /** rules 26: a gun's burst and the seconds between bursts */
-  burst_rounds?: number | null
-  burst_interval_s?: number | null
-  min_range_m: number
-  max_range_m: number
-  speed_mps: number
-  targets: string[]
-}
-
-/** The platform's loadout with each weapon's rounds left (polled from /api/loadouts while the
- *  details are open). Nothing for a vehicle without one. */
-function LoadoutItems({ uid }: { uid: number }) {
-  const [weapons, setWeapons] = useState<{ uid: number; w: Weapon[] } | null>(null)
-  useEffect(() => {
-    let live = true
-    const load = async () => {
-      try {
-        const res = await fetch('/api/loadouts')
-        const body = (await res.json()) as { vehicles?: { uid: number; weapons: Weapon[] }[] }
-        const mine = body.vehicles?.find((x) => x.uid === uid)
-        if (live) setWeapons({ uid, w: mine?.weapons ?? [] })
-      } catch {
-        if (live) setWeapons({ uid, w: [] })
-      }
-    }
-    void load()
-    const t = window.setInterval(load, 5000)
-    return () => {
-      live = false
-      window.clearInterval(t)
-    }
-  }, [uid])
-  const ws = weapons && weapons.uid === uid ? weapons.w : []
+function LoadoutItems({ weapons: ws = [] }: { weapons?: LoadoutWeapon[] }) {
   if (!ws.length) return null
   return (
     <Item k="Loadout" title="Rounds left of each weapon (the engine's count: each release spends one round, each burst of a gun its rounds, each mine laid one)">
@@ -437,7 +398,7 @@ export function VehicleDetailsWhenFull(p: Props) {
  *  speed, battery, each sensor's reach now), where a silent one probably is, its link, its order and
  *  the platform (loadout first, speeds, endurance, what it can be ordered to do). Selecting for
  *  tasking is a separate control. */
-export function VehicleDetails({ v, taskings, intents, reach, exceptions = NO_EXCEPTIONS, now, selected, onToggleSelect, onClose, following, onFollow, onEngage, nodeLoss = NO_NODE_LOSS, nodeRow, onReview, nameOf }: Props) {
+export function VehicleDetails({ v, weapons, taskings, intents, reach, exceptions = NO_EXCEPTIONS, now, selected, onToggleSelect, onClose, following, onFollow, onEngage, nodeLoss = NO_NODE_LOSS, nodeRow, onReview, nameOf }: Props) {
   const limits = usePlatformLimits()
   const p = v.identity ? limits?.get(v.identity.platform) : undefined
   const stale = isStale(v)
@@ -517,7 +478,14 @@ export function VehicleDetails({ v, taskings, intents, reach, exceptions = NO_EX
           </p>
         )}
         <dl>
-          <Item k="Doing">{doingNow(v, order, name, { cannotMove: exceptions.damage.get(v.uid)?.mobility, silent: isStale(v) })}</Item>
+          {v.damage && (
+            <Item k="Damage">
+              <strong className="bad">{[v.damage.mobility && 'Propulsion lost', v.damage.firepower && 'Weapons out of action'].filter(Boolean).join(' · ')}</strong>
+              <div>First reported {fmtDuration(Math.max(0, now() / 1000 - v.damage.since))} ago</div>
+              <div>Last report {fmtDuration(Math.max(0, now() / 1000 - v.damage.last))} ago</div>
+            </Item>
+          )}
+          <Item k="Doing">{doingNow(v, order, name, { cannotMove: v.damage?.mobility ?? exceptions.damage.get(v.uid)?.mobility, silent: isStale(v) })}</Item>
           {domain === 'subsurface' ? (
             <Item k="Depth">{v.alt_msl == null ? '–' : `${Math.max(0, -v.alt_msl).toFixed(1)} m`}</Item>
           ) : domain === 'air' ? (
@@ -567,7 +535,7 @@ export function VehicleDetails({ v, taskings, intents, reach, exceptions = NO_EX
         <section>
           <h4>Platform</h4>
           <dl>
-            <LoadoutItems uid={v.uid} />
+            <LoadoutItems weapons={weapons} />
             <Item k="Speed">
               {fmt(p.cruise_mps, 0, ' m/s cruise')}
               {p.max_mps ? ` · ${fmt(p.max_mps, 0, ' max')}` : ''}

@@ -852,6 +852,25 @@ async fn preview_runs_the_checks_without_creating_an_intent() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn damage_survives_both_fleet_views_and_the_state_feed() {
+    let r = rig();
+    r.vehicle(1, Firmware::Copter, "x10", (LAT, LON));
+    sleep(Duration::from_millis(500)).await;
+    let one = || async { r.ok(&planner(), "get_vehicle", json!({"uid": 1})).await["vehicle"].clone() };
+    assert!(one().await.get("damage").is_none());
+    let report = crate::vehicle::DamageReport { mobility: true, firepower: false, since: 10.0, last: 40.0 };
+    r.world.vehicles()[0].write(|v| v.damage = Some(report));
+    assert_eq!(one().await["damage"], json!(report));
+    for compact in [false, true] {
+        let fleet = r.ok(&planner(), "get_fleet", json!({"compact": compact})).await;
+        assert_eq!(fleet["vehicles"][0]["damage"], json!(report));
+    }
+    let frame = crate::push::build_frame(&r.world, &mut Default::default());
+    let state: Value = serde_json::from_str(&crate::push::state_json(&frame)).expect("state");
+    assert_eq!(state["vehicles"][0]["damage"], json!(report));
+}
+
+#[tokio::test(start_paused = true)]
 async fn fleet_facts_carry_age_and_staleness() {
     let r = rig();
     r.vehicle(1, Firmware::Copter, "x10", (LAT, LON));

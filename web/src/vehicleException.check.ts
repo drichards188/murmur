@@ -87,6 +87,9 @@ check(noGnssOf({ nav_source: 'gnss', kind: 'boat' }) === null && noGnssOf({}) ==
 const veh = (link: Partial<Vehicle['link']>, uid = 7): Pick<Vehicle, 'uid' | 'link' | 'estimate'> => ({ uid, link: { since_last_ms: 300, loss_pct: 0, rtt_ms: 20, ...link }, estimate: null })
 const ctx: ExceptionContext = { ...NO_EXCEPTIONS, damage: new Map([[7, { mobility: true, firepower: false }]]) }
 check(exceptionOf(veh({}), ctx)?.text === 'DAMAGED: CANNOT MOVE', 'the damage map read by uid')
+const damage = { mobility: false, firepower: true, since: 10, last: 20 }
+check(exceptionOf({ ...veh({}), damage }, ctx)?.text === 'DAMAGED: CANNOT FIRE', 'the vehicle report overrides an older alert')
+check(exceptionOf({ ...veh({}), damage }, NO_EXCEPTIONS)?.text === 'DAMAGED: CANNOT FIRE', 'report without an Inbox alert')
 check(exceptionOf(veh({}, 8), ctx) === null, 'another vehicle: none')
 check(exceptionOf(veh({ stale: true, since_last_ms: 9000 }, 8), NO_EXCEPTIONS)?.text === 'LOST 9s', 'a lite snapshot\'s stale verdict')
 check(exceptionOf(veh({ emu: { state: 'down', cause: 'cut' } }, 8), NO_EXCEPTIONS, (c) => (c === 'cut' ? 'scripted cut' : ''))?.title.includes('scripted cut'), 'the cause in words')

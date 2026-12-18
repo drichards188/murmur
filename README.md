@@ -213,6 +213,9 @@ in three terminals (no emulator then). A second stack can run beside the default
    **Inbox** for a person to approve; an order the link can't carry yet waits in the **Queue**.
    The command log tracks every vehicle through `sent → acked → active → done`.
 
+**Damage.** A vehicle that reports lost propulsion or weapons shows the loss in the fleet
+and on its map label. Open vehicle details for the first and latest report times.
+
 Aircraft on the ground take off automatically as part of orbit and patrol (runway takeoff for
 planes, vertical for the VTOL and copters). Vehicles of one kind sharing a task are stacked in
 altitude (or depth, for subs) and spread around orbit circles.

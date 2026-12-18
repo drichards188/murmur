@@ -774,15 +774,22 @@ export default function App({ onMenu }: { onMenu?: () => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [silent, estimateTick, detailsUid, vehicleFocus, estimateAll, tracks, trackTick, trackFocus, queuedIntents, allIntents, state?.taskings, vehicles, orderTick, engageDrawings],
   )
-  // the fleet list's exceptions: a damaged vehicle (its inbox alert), one with an alert of its own
   const listAlerts = decisions?.inbox.alerts
-  // what each damage report took (the alert's words), kept while the reports are the same
-  const damageKey = JSON.stringify((listAlerts ?? []).filter((a) => (a.kind as string) === 'damaged').map((a) => [a.uid, damageOf(a.detail)] as const).sort((a, b) => a[0] - b[0]))
+  // Keep the label budget stable across repeat reports. A snapshot overrides an older alert.
+  const damageKey = useMemo(() => {
+    const losses = new Map<number, Damage>()
+    for (const a of listAlerts ?? []) if (a.kind === 'damaged') losses.set(a.uid, damageOf(a.detail))
+    for (const v of allVehicles) {
+      if (v.damage) losses.set(v.uid, { mobility: v.damage.mobility, firepower: v.damage.firepower })
+    }
+    return JSON.stringify([...losses].sort((a, b) => a[0] - b[0]))
+  }, [listAlerts, allVehicles])
   const damage = useMemo(() => new Map<number, Damage>(JSON.parse(damageKey) as [number, Damage][]), [damageKey])
   const damagedUids = useMemo(() => new Set(damage.keys()), [damage])
   // armed platforms with every round spent (GET /api/loadouts, polled while the fleet has any)
   const anyArmed = useMemo(() => allVehicles.some((v) => v.identity?.armed), [allVehicles])
   const loadouts = usePoll<{ vehicles?: { uid: number; weapons: LoadoutWeapon[] }[] }>(anyArmed ? '/api/loadouts' : null, 5000)
+  const weaponsByUid = useMemo(() => new Map(loadouts.data?.vehicles?.map((v) => [v.uid, v.weapons])), [loadouts.data])
   const noRoundsKey = (loadouts.data?.vehicles ?? []).filter((x) => outOfRounds(x.weapons)).map((x) => x.uid).sort((a, b) => a - b).join()
   const noRounds = useMemo(() => new Set(noRoundsKey ? noRoundsKey.split(',').map(Number) : []), [noRoundsKey])
   // each of ours' one exception slot, on its fleet row and its map symbol (vehicleException.ts)
@@ -1473,6 +1480,7 @@ export default function App({ onMenu }: { onMenu?: () => void }) {
               <ErrorBoundary name="Vehicle details" className="floating">
                 <VehicleDetailsWhenFull
                   v={byUidDetails(vehicles, detailsUid)!}
+                  weapons={weaponsByUid.get(detailsUid)}
                   taskings={taskings}
                   intents={allIntents}
                   reach={reach.data}

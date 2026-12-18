@@ -387,8 +387,8 @@ code { font-family: var(--font-data); font-size: var(--text-label); background: 
 .vdetails dt { color: var(--muted); }
 .vdetails dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .vdetails p { margin: 6px 0 0; }
-.vdetails .bad { color: var(--bad); }
-.vdetails .warn { color: var(--warn); }
+.vdetails .bad:where(:not(.vrow-exc)) { color: var(--bad); }
+.vdetails .warn:where(:not(.vrow-exc)) { color: var(--warn); }
 .vd-follow.on { color: var(--accent); border-color: #4a3a1f; }
 /* one line a sensor: its reach now against the clear day's (sensorReach.ts sensorLines) */
 .vd-sensor { display: block; }

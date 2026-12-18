@@ -137,6 +137,8 @@ struct Lite<'a> {
     sysid: u8,
     kind: Option<Kind>,
     mode: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    damage: Option<crate::vehicle::DamageReport>,
     armed: bool,
     position: Option<[f64; 2]>,
     alt_msl: Option<f64>,
@@ -167,6 +169,7 @@ fn lite_of(s: &VehicleSnapshot, stale: bool) -> Lite<'_> {
         sysid: s.sysid,
         kind: s.kind,
         mode: s.mode.as_deref(),
+        damage: s.damage,
         armed: s.armed,
         position: s.position.map(|[lon, lat]| [round(lon, 4), round(lat, 4)]),
         alt_msl: s.alt_msl.map(|a| round(a, 0)),

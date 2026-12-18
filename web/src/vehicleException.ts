@@ -8,7 +8,7 @@
 //
 //   lost       an operator confirmed it lost (rules 30): settled, grey
 //   presumed   the engine presumes it lost on evidence (rules 30)
-//   damaged    its own damage report (an inbox `damaged` alert): what it can no longer do
+//   damaged    its own damage report: what it can no longer do
 //   silent     its link is stale: "SILENT 12s" (rules 30), "LOST 12s" before it (nodeLoss.ts)
 //   link_down  the link emulator has its link down, before it goes silent
 //   no_gnss    no satellite fix: dead reckoning, or no position its autopilot trusts while under
@@ -163,7 +163,7 @@ export function exceptionPriority(x: VehicleException, own: Priority): Priority 
 export interface ExceptionContext {
   /** rules 30: our vehicles' standing (the review's) */
   nodes: NodeLossView
-  /** vehicles with a `damaged` alert, and what it took */
+  /** self-reported losses, falling back to alerts on older bridges */
   damage: ReadonlyMap<number, Damage>
   /** armed vehicles with no round left (GET /api/loadouts) */
   noRounds: ReadonlySet<number>
@@ -201,14 +201,14 @@ export function batteryOf(v: Report, platforms: ExceptionContext['platforms']): 
 }
 
 /** A vehicle's slot. `cause` puts the link emulator's cause in words (linkEmu.ts emuCause). */
-export function exceptionOf(v: Pick<Vehicle, 'uid' | 'link' | 'estimate'> & Report, ctx: ExceptionContext, cause: (c: string | null) => string = (c) => c ?? ''): VehicleException | null {
+export function exceptionOf(v: Pick<Vehicle, 'uid' | 'link' | 'estimate' | 'damage'> & Report, ctx: ExceptionContext, cause: (c: string | null) => string = (c) => c ?? ''): VehicleException | null {
   const stale = isStale(v)
   const emu = v.link.emu
   return vehicleException({
     stale,
     silentS: (v.link.since_last_ms ?? 0) / 1000,
     standing: standingOf(ctx.nodes, v.uid, stale),
-    damage: ctx.damage.get(v.uid) ?? null,
+    damage: v.damage ?? ctx.damage.get(v.uid) ?? null,
     emu: emu ? { state: emu.state, cause: cause(emu.cause) } : null,
     lossPct: v.link.loss_pct,
     noRounds: ctx.noRounds.has(v.uid),
@@ -226,14 +226,25 @@ export function damageOf(detail: string): Damage {
 
 /** One weapon as GET /api/loadouts gives it. */
 export interface LoadoutWeapon {
+  name: string
   kind: string
+  count: number
   left: number
-  inert?: boolean
+  inert: boolean
+  burst_rounds?: number | null
+  burst_interval_s?: number | null
+  min_range_m: number
+  max_range_m: number
+  speed_mps: number
+  targets: string[]
+  persist_h?: number | null
 }
+
+export type Loadouts = ReadonlyMap<number, LoadoutWeapon[]>
 
 /** Every round spent: an armed platform whose usable weapons (not inert, not the platform itself,
  *  which goes with it) all have none left. A platform with none of those is never out. */
-export function outOfRounds(weapons: readonly LoadoutWeapon[]): boolean {
+export function outOfRounds(weapons: readonly { kind: string; left: number; inert?: boolean }[]): boolean {
   const usable = weapons.filter((w) => !w.inert && w.kind !== 'self')
   return usable.length > 0 && usable.every((w) => w.left <= 0)
 }

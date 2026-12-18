@@ -169,6 +169,9 @@ fn vehicle_json(
             "since_t": o.history.last().map(|h| h.t),
         })),
     });
+    if let Some(damage) = v.damage {
+        out["damage"] = json!(damage);
+    }
     if let Some(l) = loadout {
         out["platform"]["loadout"] = l["weapons"].clone();
     }
@@ -268,6 +271,9 @@ fn compact_vehicle(v: &Value) -> Value {
         },
         "stale": stale,
     });
+    if let Some(damage) = v.get("damage") {
+        out["damage"] = damage.clone();
+    }
     // rules 30: silent, presumed_lost or lost, only while it is not reporting
     if let Some(state) = v["standing"]["state"].as_str() {
         out["standing"] = json!(state);
