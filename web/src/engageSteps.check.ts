@@ -13,6 +13,7 @@ import {
   fallbackNote,
   fallbacksFor,
   nominateReady,
+  planWeapon,
   platformLine,
   radiusFor,
   sensorsText,
@@ -26,6 +27,11 @@ function eq(a: unknown, b: unknown, what: string) {
   const y = JSON.stringify(b)
   if (x !== y) throw new Error(`${what}: got ${x}, want ${y}`)
 }
+
+eq(planWeapon('named'), 'named', 'explicit selection before a preview')
+eq(planWeapon(undefined, 'auto'), 'auto', 'the engine selection')
+eq(planWeapon(undefined, 'new', 'original'), 'original', 'first signature froze the plan')
+eq(planWeapon(undefined, 'new', undefined, 'shown'), 'shown', 'signing the picture shown')
 
 const pass = (rule: string, detail = 'ok'): Check => ({ rule, uid: null, outcome: 'pass', detail })
 const fail = (rule: string, detail: string): Check => ({ rule, uid: null, outcome: 'fail', detail })

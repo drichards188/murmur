@@ -5,7 +5,7 @@ import type { ApproveExtra, Check, Intent } from './decisions'
 import { fmtDuration, getOperator, intentAction, StepUpNeeded, stepsUp, useOperator, useOperators } from './decisions'
 import { reportView } from './operatorView'
 import { ChecksFold } from './Bluf'
-import { checkLabel, checksLine, checkTitle, declarationLine, declFactsOf, span } from './engageSteps'
+import { checkLabel, checksLine, checkTitle, declarationLine, declFactsOf, planWeapon, span } from './engageSteps'
 import { againstPlan, plainText, relWords, sensorList, waitingWords } from './plainText'
 import { focusInView } from './reveal'
 import { Proposer } from './Proposer'
@@ -669,6 +669,7 @@ export function EngageCard({ intent: i, vehicles, now, selected, onFocus, onDone
   }
 
   // what a signature is on: the frozen plan once there is one, else the preview on the world now
+  const weapon = planWeapon(p.weapon, pv?.weapon, i.engagement?.plan?.preview.weapon, shown?.plan.weapon)
   const point = plan?.effect_point ?? pv?.effect_point ?? null
   const effectT = plan?.effect_t ?? pv?.effect_t ?? null
   const radiusM = plan?.effect_radius_m ?? pv?.effect_radius_m ?? p.effect_radius_m
@@ -718,6 +719,9 @@ export function EngageCard({ intent: i, vehicles, now, selected, onFocus, onDone
               {pv ? `, ${km(pv.distance_m)} out at ${pv.cruise_mps.toFixed(0)} m/s; sets off ${fmtDuration((pv.start_t - pv.t) / 1000)} after the last signature` : ''}
             </span>
           </li>
+          {weapon && (
+            <li><span className="eg-k">Weapon</span><span>{weapon}{!p.weapon && ' (automatic)'}</span></li>
+          )}
           <li>
             <span className="eg-k">Point</span>
             <span title={point ? ll(point) : undefined}>{point ? `${Math.round(radiusM)} m around the point drawn on the map` : 'no intercept: see the checks'}</span>
@@ -853,7 +857,7 @@ export function EngageCard({ intent: i, vehicles, now, selected, onFocus, onDone
                 Effect {Math.round(shown.plan.effect_radius_m)} m around <span title={ll(shown.plan.effect_point)}>the point drawn on the map</span>, {rel(shown.plan.effect_t - now())}
               </li>
               <li>
-                {platform}; if it stops before the effect: {FALLBACK_LABEL[p.fallback]}
+                {platform}{shown.plan.weapon && ` · ${shown.plan.weapon}`}; if it stops before the effect: {FALLBACK_LABEL[p.fallback]}
               </li>
               <li>
                 {shown.track.id} {(shown.track.identity ?? 'unclassified').replace(/_/g, ' ')}, {shown.track.affiliation}: {shown.track.declaration ? declarationLine(declFactsOf(shown.track.declaration)) : shown.track.declared_by ? `declared by ${shown.track.declared_by}` : 'not declared'}
@@ -926,6 +930,7 @@ export function RunCard({ intent: i, vehicles, now, selected, onFocus, onDone, o
       <header className="ix-head">
         <strong className="ix-kind eg-kind">
           {nameOf(vehicles, i.uids[0] ?? '?')} on {engageParams(i).track}
+          {(e?.weapon?.name ?? p?.weapon) && ` · ${e?.weapon?.name ?? p?.weapon}`}
         </strong>
         <span className="ix-id">i{i.id}</span>
         <span className={`eg-state ${i.state}`}>{STATE_LABEL[i.state] ?? i.state}</span>

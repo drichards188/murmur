@@ -17,6 +17,12 @@ import type { Against, Declaration, RuleEvidence } from './ident'
 import type { Track } from './tracks'
 import type { Kind } from './types'
 
+// A signature is on the picture shown to this operator. Once the first signer freezes
+// a plan, a moving live preview cannot change the weapon the next operator signs.
+export function planWeapon(named?: string, live?: string, frozen?: string, shown?: string) {
+  return shown ?? frozen ?? live ?? named
+}
+
 export type Step = 'target' | 'platform' | 'effect' | 'checks'
 
 export const STEP_NUMBER: Record<Step, number> = { target: 1, platform: 2, effect: 3, checks: 4 }

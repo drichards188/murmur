@@ -1,4 +1,5 @@
 import { Fragment, type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import type { Loadouts } from './vehicleException'
 import { stepsUpAct, useAuth } from './auth'
 import { ChecksFold } from './Bluf'
 import type { Check, Intent } from './decisions'
@@ -70,6 +71,7 @@ import { callsign, type Vehicle, vehicleNamer } from './types'
  *  exactly as for any nomination. */
 
 interface Props {
+  loadouts: Loadouts
   tracks: TracksMessage | null
   vehicles: Vehicle[]
   now: () => number
@@ -193,7 +195,7 @@ function declShort(t: Track) {
   return `declared by ${d.by}`
 }
 
-export function EngagePanel({ tracks, vehicles, now, initial, intents, onPreview, onKeepOuts, onChecks, onNominated, onClose }: Props) {
+export function EngagePanel({ tracks, loadouts, vehicles, now, initial, intents, onPreview, onKeepOuts, onChecks, onNominated, onClose }: Props) {
   const [operator] = useOperator()
   const auth = useAuth()
   const ops = useOperators()
@@ -220,10 +222,12 @@ export function EngagePanel({ tracks, vehicles, now, initial, intents, onPreview
   // rules 35: a salvo's rounds on the one plan, offered only where the policy raised the ceiling
   const ceiling = defaults?.max_rounds_per_plan ?? 1
   const ceilingWhy = useCeilingReason()
-  const [roundsSet, setRounds] = useState<number | null>(null)
+  const [roundsSet, setRounds] = useState<number | null>(base ? engageParams(base).rounds ?? null : null)
   const rounds = ceiling > 1 ? Math.min(ceiling, Math.max(1, roundsSet ?? 1)) : 1
-  const [options, setOptions] = useState<EngageOption[] | null>(null)
+  const [result, setResult] = useState<{ key: string; options: EngageOption[] } | null>(null)
+  const [weapon, setWeapon] = useState(base ? engageParams(base).weapon ?? '' : '')
   const [uid, setUid] = useState<number | null>(base ? Number(base.uids[0]) : (initial.uid ?? null))
+  const weapons = uid == null ? [] : loadouts.get(uid)?.filter((w) => w.kind !== 'mine') ?? []
   const [rationale, setRationale] = useState(base?.rationale ?? '')
   // murmur-8xe: the pending nomination this one replaces (rejected on submit, just before it is
   // nominated), the one rejected here when the nomination after it was refused, and a one-line
@@ -238,6 +242,8 @@ export function EngagePanel({ tracks, vehicles, now, initial, intents, onPreview
     // the operator's target stays; the rest is the nomination's
     const p = engageParams(i)
     setUid(Number(i.uids[0]))
+    setWeapon(p.weapon ?? '')
+    setRounds(p.rounds ?? null)
     setRadius(Math.round(p.effect_radius_m))
     setWindowS(windowOf(i))
     setFallback(p.fallback)
@@ -277,7 +283,7 @@ export function EngagePanel({ tracks, vehicles, now, initial, intents, onPreview
   useEffect(() => {
     setAcceptLost({})
     setAcceptBehaving({})
-  }, [track, uid])
+  }, [track, uid, weapon])
   const lostIds = Object.keys(acceptLost)
   // (none sent for an operator without engagement authority, say after switching operator)
   const behavingIds = mayAcceptBehaving ? Object.keys(acceptBehaving) : []
@@ -299,21 +305,28 @@ export function EngagePanel({ tracks, vehicles, now, initial, intents, onPreview
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
+  // Only the checks for this exact draft can enable Nominate or draw a preview.
+  const key = JSON.stringify([track, radius, windowS, fallback, replaces, rounds, weapon, weapon ? uid : null])
+  const options = result?.key === key ? result.options : null
   // the dry run, again when the parameters change and every few seconds (the picture moves)
   useEffect(() => {
     if (!track || radius == null || windowS == null) {
-      setOptions(null)
+      setResult(null)
       return
     }
     let gone = false
     const id = window.setTimeout(() => {
-      engageOptions(track, radius, windowS, fallback, replaces, rounds)
+      engageOptions(track, radius, windowS, fallback, replaces, rounds, weapon, uid)
         .then((o) => {
           if (gone) return
-          setOptions(o)
+          setResult({ key, options: o })
           setError(null)
         })
-        .catch((e) => !gone && setError((e as Error).message))
+        .catch((e) => {
+          if (gone) return
+          setResult(null)
+          setError((e as Error).message)
+        })
     }, 250)
     const again = window.setTimeout(() => setTick((n) => n + 1), 4000)
     return () => {
@@ -322,7 +335,7 @@ export function EngagePanel({ tracks, vehicles, now, initial, intents, onPreview
       window.clearTimeout(again)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [track, radius, windowS, fallback, replaces, rounds, tick])
+  }, [key, tick])
 
   // murmur-8xe: the nomination being replaced ended on its own (expired, rejected or signed by
   // someone else): this is a plain nomination now, said in one line
@@ -388,7 +401,7 @@ export function EngagePanel({ tracks, vehicles, now, initial, intents, onPreview
   const platform = chosen ? nameOf(chosen.uid) : undefined
   const acc = { lost: acceptLost, behaving: mayAcceptBehaving ? acceptBehaving : {} }
   const ready = nominateReady({ target, option: chosen, acc, stepUpOk: !stepUp || stepUpReady(step) })
-  const canNominate = ready.ok && !busy
+  const canNominate = ready.ok && !busy && (!weapon || chosen?.preview?.weapon === weapon)
 
   // the effect step's own checks: the target's accuracy against the radius (the same on every
   // option) and the fallback the chosen platform must hold
@@ -407,6 +420,8 @@ export function EngagePanel({ tracks, vehicles, now, initial, intents, onPreview
     const oldUid = Number(old.uids[0])
     if (track !== oldP.track) changed.push(`target ${oldP.track} → ${track || 'none'}`)
     if (uid !== oldUid) changed.push(`platform ${nameOf(oldUid)} → ${uid != null ? nameOf(uid) : 'none'}`)
+    if (weapon !== (oldP.weapon ?? '')) changed.push(`weapon ${oldP.weapon ?? 'automatic'} → ${weapon || 'automatic'}`)
+    if (rounds !== (oldP.rounds ?? 1)) changed.push(`rounds ${oldP.rounds ?? 1} → ${rounds}`)
     if (radius !== Math.round(oldP.effect_radius_m)) changed.push(`radius ${Math.round(oldP.effect_radius_m)} → ${radius} m`)
     const oldW = windowIn(old)
     if (windowS !== oldW) changed.push(`window ${oldW == null ? 'the default' : span(oldW * 1000)} → ${windowS == null ? 'the default' : span(windowS * 1000)}`)
@@ -469,7 +484,7 @@ export function EngagePanel({ tracks, vehicles, now, initial, intents, onPreview
         setRejectedHere(replacing)
         rejecting.current = null
       }
-      const i = await nominate({ track, uid, radius, windowS, fallback, rationale, rounds, acceptLost: list, acceptBehaving: behavingIds, proof })
+      const i = await nominate({ track, uid, radius, windowS, fallback, rationale, rounds, weapon, acceptLost: list, acceptBehaving: behavingIds, proof })
       setStepBad(false)
       onNominated(i.id, replacing ?? undefined)
     } catch (e) {
@@ -604,7 +619,7 @@ export function EngagePanel({ tracks, vehicles, now, initial, intents, onPreview
                   return (
                     <Fragment key={o.uid}>
                       <label className={`eg-pick ${uid === o.uid ? 'on' : ''}`}>
-                        <input type="radio" name="eg-platform" checked={uid === o.uid} onChange={() => setUid(o.uid)} />
+                        <input type="radio" name="eg-platform" checked={uid === o.uid} onChange={() => { setUid(o.uid); setWeapon('') }} />
                         <span className="eg-pick-text">
                           <span className="eg-pick-name">
                             <b>{nameOf(o.uid)}</b> {modelOf(o.uid)}
@@ -641,6 +656,20 @@ export function EngagePanel({ tracks, vehicles, now, initial, intents, onPreview
                 )
               })}
             </>
+          )}
+          {uid != null && (weapons.length > 0 || weapon) && (
+            <label className="weapon-choice">
+              Weapon for {nameOf(uid)}
+              <select value={weapon} onChange={(e) => setWeapon(e.target.value)} disabled={busy}>
+                <option value="">Automatic{!weapon && chosen?.preview?.weapon ? ` · ${chosen.preview.weapon}` : ''}</option>
+                {weapon && !weapons.some((w) => w.name === weapon) && <option value={weapon} disabled>{weapon} · unavailable</option>}
+                {weapons.map((w) => (
+                  <option key={w.name} value={w.name} disabled={w.inert || w.left <= 0}>
+                    {w.name} · {w.inert ? 'inert' : `${w.left} left`}
+                  </option>
+                ))}
+              </select>
+            </label>
           )}
           {refusedAt('platform')}
         </StepBox>
@@ -799,8 +828,10 @@ export function EngagePanel({ tracks, vehicles, now, initial, intents, onPreview
         )}
         <p className="eg-consequence">
           {replaces != null ? `Rejects i${replaces}, then creates` : 'Creates'} a nomination{t && platform ? ` of ${t.id} with ${platform}` : ''} in the Inbox
-          {replaces != null ? ' in its place' : ''}. Nothing moves until two operators with engagement authority, neither of them you, sign it: an abstract effect, a point, a radius and a time.
+          {replaces != null ? ' in its place' : ''}. {chosen?.preview?.weapon && `Weapon · ${chosen.preview.weapon}. `}
+          Two other operators with engagement authority must sign before dispatch.
         </p>
+        {ready.ok && weapon && chosen?.preview?.weapon !== weapon && <p className="eg-missing">The preview has not confirmed this weapon.</p>}
         {!ready.ok && <p className="eg-missing">Not yet: {ready.missing.join('; ')}.</p>}
         <div className="eg-go-row">
           <button className="eg-nominate" data-tutorial="engage-nominate" disabled={!canNominate} onClick={() => void submit()}>

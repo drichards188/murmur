@@ -221,6 +221,10 @@ the map, enter the count and live hours per mine, and review the planned positio
 minefield check. **Propose minefield for signatures** puts the plan in the Inbox. The
 proposer cannot sign. Each mine's live period starts when the vehicle lays it.
 
+**Weapon selection.** In the nomination form, choose a platform and leave **Weapon** on
+**Automatic** for the engine's choice or select a named weapon. Changing it reruns the
+checks. The Inbox shows the weapon on the plan the operators are asked to sign.
+
 Aircraft on the ground take off automatically as part of orbit and patrol (runway takeoff for
 planes, vertical for the VTOL and copters). Vehicles of one kind sharing a task are stacked in
 altitude (or depth, for subs) and spread around orbit circles.

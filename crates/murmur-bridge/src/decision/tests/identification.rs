@@ -471,6 +471,7 @@ async fn no_armed_platform_or_another_failing_check_holds_nothing_up() {
             passed_only: false,
             replaces: None,
             weapon: None,
+            weapon_uid: None,
             rounds: None,
             spacing_s: None,
         })

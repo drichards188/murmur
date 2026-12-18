@@ -2699,6 +2699,10 @@ pub struct OptionsRequest {
     /// Rules 24: the loadout weapon to judge each platform with (absent: the engine picks one).
     #[serde(default)]
     pub weapon: Option<String>,
+    /// When comparing platforms, apply the named weapon only to the selected vehicle.
+    /// Absent keeps the API's all-platform check.
+    #[serde(default)]
+    pub weapon_uid: Option<crate::vehicle::Uid>,
     /// Rules 35: the rounds a salvo asks for, judged as the nomination would be (absent: one).
     #[serde(default)]
     pub rounds: Option<u32>,
@@ -2873,7 +2877,7 @@ impl Decision {
                     effect_radius_m: req.effect_radius_m,
                     window: Some(window),
                     fallback,
-                    weapon: req.weapon.clone(),
+                    weapon: req.weapon.clone().filter(|_| req.weapon_uid.is_none_or(|u| u == uid)),
                     rounds: req.rounds,
                     spacing_s: req.spacing_s,
                 },

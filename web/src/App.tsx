@@ -1638,6 +1638,7 @@ export default function App({ onMenu }: { onMenu?: () => void }) {
                 vehicles={vehicles}
                 now={now}
                 initial={engageForm}
+                loadouts={weaponsByUid}
                 intents={allIntents ?? []}
                 onPreview={setEngageDraft}
                 onKeepOuts={setEngageKeepOuts}

@@ -543,6 +543,7 @@ async fn a_dry_run_replacing_a_pending_nomination_frees_its_platform() {
             passed_only: false,
             replaces,
             weapon: None,
+            weapon_uid: None,
             rounds: None,
             spacing_s: None,
         })
@@ -2979,6 +2980,7 @@ async fn only_engagement_authority_accepts_a_live_track_as_behaving_now() {
             passed_only: false,
             replaces: None,
             weapon: None,
+            weapon_uid: None,
             rounds: None,
             spacing_s: None,
         })
@@ -3116,6 +3118,30 @@ async fn a_lay_order_goes_out_without_a_start_logged_ahead() {
     );
     let rep = replay::replay_str(&text).expect("parses");
     assert!(rep.ok(), "{:?}", rep.mismatches);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_weapon_choice_only_changes_the_selected_platforms_preview() {
+    let e = engage_rig();
+    e.r.vehicle(1, Firmware::Copter, "fpv", TARGET);
+    sleep(Duration::from_millis(500)).await;
+    e.picture().await;
+    let check = |uid: u64, name: &str| {
+        let request = json!({
+            "track": "T-0001", "effect_radius_m": 100.0, "window_s": 300,
+            "weapon": name, "weapon_uid": uid, "uids": [1],
+        });
+        e.r.d.engage_options(serde_json::from_value(request).expect("options"))
+    };
+    let other = check(2, "unavailable").await.expect("other");
+    let here = check(1, "unavailable").await.expect("here");
+    let name = "PG-7VL warhead (FPV)";
+    let chosen = check(1, name).await.expect("chosen");
+    assert_eq!(chosen["options"][0]["preview"]["weapon"], name, "{chosen}");
+    let weapon = |v: &Value| v["options"][0]["checks"].as_array().expect("checks")
+        .iter().find(|c| c["rule"] == "weapon").expect("weapon")["outcome"].clone();
+    assert_eq!(weapon(&other), "pass", "{other}");
+    assert_eq!(weapon(&here), "fail", "{here}");
 }
 
 /// Rules 35: a nomination's `rounds` and `spacing_s` (REST `POST /api/intents`, MCP `propose_intent`)

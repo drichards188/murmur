@@ -1006,6 +1006,7 @@ pub async fn call(
                     // murmur-8xe: agents cannot reject, so they are never offered a replace
                     replaces: None,
                     weapon: p.weapon,
+                    weapon_uid: None,
                     rounds: p.rounds,
                     spacing_s: p.spacing_s,
                 })

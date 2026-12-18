@@ -26,6 +26,7 @@ export interface Ellipse {
 }
 
 export interface EngagePreview {
+  weapon?: string
   t: number
   window: { from?: number; until: number }
   start: LngLat
@@ -376,6 +377,8 @@ export async function requestPicture(id: number): Promise<PictureToken> {
 }
 
 export interface EngageParams {
+  weapon?: string
+  rounds?: number
   track: string
   effect_radius_m: number
   window?: { from?: number; until: number }
@@ -596,8 +599,13 @@ export function fmtDist(m: number) {
 /** The nomination form's dry run. murmur-8xe: `replaces`, a pending nomination the operator is
  *  replacing (rejected, then this one nominated): judged as if it were gone, its platform free of
  *  it (the bridge answers as without it once it no longer waits for signatures). */
-export async function engageOptions(track: string, radius: number, windowS: number, fallback: Fallback, replaces?: number | null, rounds?: number | null): Promise<EngageOption[]> {
-  const b = await post('/api/engage/options', { track, effect_radius_m: radius, window_s: windowS, fallback, ...(replaces != null ? { replaces } : {}), ...(rounds != null && rounds > 1 ? { rounds } : {}) })
+export async function engageOptions(track: string, radius: number, windowS: number, fallback: Fallback, replaces?: number | null, rounds?: number | null, weapon?: string, uid?: number | null): Promise<EngageOption[]> {
+  const b = await post('/api/engage/options', {
+    track, effect_radius_m: radius, window_s: windowS, fallback,
+    ...(replaces != null ? { replaces } : {}),
+    ...(rounds != null && rounds > 1 ? { rounds } : {}),
+    ...(weapon && uid != null ? { weapon, weapon_uid: uid } : {}),
+  })
   return b.options ?? []
 }
 
@@ -613,6 +621,7 @@ export async function nominate(req: {
   windowS: number
   fallback: Fallback
   rationale: string
+  weapon?: string
   /** rules 35: the rounds the one plan may release, a salvo (absent or 1: a single release) */
   rounds?: number | null
   acceptLost?: KeepOutLost[]
@@ -629,6 +638,7 @@ export async function nominate(req: {
     effect_radius_m: req.radius,
     window_s: req.windowS,
     fallback: req.fallback,
+    ...(req.weapon ? { weapon: req.weapon } : {}),
     ...(req.rounds != null && req.rounds > 1 ? { rounds: req.rounds } : {}),
     rationale: req.rationale.trim() || null,
     ...(accept_lost.length ? { accept_lost } : {}),
