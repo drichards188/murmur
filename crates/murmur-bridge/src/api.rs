@@ -108,6 +108,7 @@ pub fn router(app: App) -> Router {
         .route("/api/sensing/reach", get(sensing_reach))
         .route("/api/tasks", post(tasks))
         .route("/api/intents", post(create_intent).get(list_intents))
+        .route("/api/cancellations", get(cancellations).post(cancel_order))
         .route("/api/intents/preview", post(preview_intent))
         .route("/api/intents/{id}", get(get_intent))
         .route("/api/intents/{id}/{action}", post(intent_action))
@@ -366,6 +367,25 @@ async fn coverage_post(State(app): State<App>, body: Result<Json<Value>, JsonRej
     match crate::coverage::query(&app.world, &app.decision, &q).await {
         Ok(v) => Json(v).into_response(),
         Err((status, detail)) => error(StatusCode::from_u16(status).unwrap_or(StatusCode::BAD_REQUEST), detail),
+    }
+}
+
+async fn cancellations(State(app): State<App>) -> Response {
+    Json(app.decision.cancellations()).into_response()
+}
+
+async fn cancel_order(
+    State(app): State<App>,
+    headers: HeaderMap,
+    Json(request): Json<crate::decision::cancel::Request>,
+) -> Response {
+    let op = match operator_only(&app, &headers) {
+        Ok(op) => op,
+        Err(response) => return *response,
+    };
+    match app.decision.cancel_order(&op, request).await {
+        Ok(result) => Json(result).into_response(),
+        Err(e) => decision_error(e),
     }
 }
 
@@ -996,9 +1016,8 @@ fn now_ms() -> u64 {
     (clock::wall() * 1000.0) as u64
 }
 
-/// Who writes an operator-owned convenience store (groups, tasking): an operator, never an
-/// agent (403, whatever operator it names), and no step-up since nothing here is a decision.
-fn store_writer(app: &App, headers: &HeaderMap) -> Result<crate::decision::Actor, Box<Response>> {
+/// Operator-only writes. Reject agent credentials even alongside a dev operator id.
+fn operator_only(app: &App, headers: &HeaderMap) -> Result<crate::decision::Actor, Box<Response>> {
     // as the node-loss routes tell an agent: its id header, or any key (an operator's request
     // carries a session cookie or, in a dev run, the operator header, never Authorization)
     if headers.contains_key(crate::mcp::AGENT_HEADER) || headers.contains_key(header::AUTHORIZATION) {
@@ -1032,7 +1051,7 @@ struct GroupCreate {
 
 /// `POST /api/groups`: 201 with the group and any `dropped` uids (not in the fleet).
 async fn groups_create(State(app): State<App>, headers: HeaderMap, body: Result<Json<GroupCreate>, JsonRejection>) -> Response {
-    let op = match store_writer(&app, &headers) {
+    let op = match operator_only(&app, &headers) {
         Ok(op) => op,
         Err(r) => return *r,
     };
@@ -1072,7 +1091,7 @@ fn uid_list(v: Option<&Value>) -> Result<Option<Vec<crate::vehicle::Uid>>, &'sta
 /// one the watch officer made included: the operator's change takes it from the officer
 /// (`changed_by`), which may change it no more.
 async fn groups_patch(State(app): State<App>, Path(id): Path<String>, headers: HeaderMap, body: Result<Json<Map<String, Value>>, JsonRejection>) -> Response {
-    let op = match store_writer(&app, &headers) {
+    let op = match operator_only(&app, &headers) {
         Ok(op) => op,
         Err(r) => return *r,
     };
@@ -1111,7 +1130,7 @@ async fn groups_patch(State(app): State<App>, Path(id): Path<String>, headers: H
 
 /// `DELETE /api/groups/{id}`: 204, or 404.
 async fn groups_delete(State(app): State<App>, Path(id): Path<String>, headers: HeaderMap) -> Response {
-    if let Err(r) = store_writer(&app, &headers) {
+    if let Err(r) = operator_only(&app, &headers) {
         return *r;
     }
     if app.groups.write().unwrap_or_else(|e| e.into_inner()).delete(&id) {
@@ -1146,7 +1165,7 @@ struct TaskingPost {
 
 /// `POST /api/tasking`: 201 the item; 400 on empty or over-long text; 403 for an agent.
 async fn tasking_post(State(app): State<App>, headers: HeaderMap, body: Result<Json<TaskingPost>, JsonRejection>) -> Response {
-    let op = match store_writer(&app, &headers) {
+    let op = match operator_only(&app, &headers) {
         Ok(op) => op,
         Err(r) => return *r,
     };
@@ -1206,7 +1225,7 @@ async fn tasking_ack(State(app): State<App>, Path(id): Path<String>, headers: He
 
 /// `POST /api/tasking/{id}/deactivate`: retire guidance that no longer applies.
 async fn tasking_deactivate(State(app): State<App>, Path(id): Path<String>, headers: HeaderMap) -> Response {
-    if let Err(r) = store_writer(&app, &headers) {
+    if let Err(r) = operator_only(&app, &headers) {
         return *r;
     }
     match app.tasking.write().unwrap_or_else(|e| e.into_inner()).deactivate(&id) {

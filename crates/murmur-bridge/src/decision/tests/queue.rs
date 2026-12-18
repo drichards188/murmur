@@ -1154,3 +1154,33 @@ async fn the_fleets_starting_tasks_are_handed_over_and_go_once_each_vehicle_is_h
     assert_eq!((rep.handed_over, rep.handover_fleet, rep.recheck_dispatched, rep.recheck_voided), (2, Some(true), 1, 1));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[tokio::test(start_paused = true)]
+async fn cancellation_after_a_restart_requires_a_new_review_and_does_not_resend_the_mission() {
+    let r = rig();
+    let (_, watch) = r.watched(48, Firmware::Rover, "seahunter", SEA, quick());
+    sleep(Duration::from_secs(1)).await;
+    let route = vec![[SEA.1 + 0.01, SEA.0], [SEA.1 + 0.01, SEA.0 + 0.01]];
+    let old = r.d.submit(&op1(), patrol(48, route)).await.expect("patrol");
+    assert!(tick_until(&r, 60, |r| r.log.text().contains("\"state\":\"active\"")).await);
+    let review = |d: &Decision| {
+        let v = d.cancellations();
+        assert_eq!(v["choices"][0]["id"], old.id.0, "{v}");
+        serde_json::from_value(json!({"run":v["run"], "choice":v["choices"][0], "action":"hold"})).expect("review")
+    };
+    let stale = review(&r.d);
+    r.clock.set(r.clock.now().plus_ms(1000));
+    let (b, blog) = restart(&r);
+    b.carry_over("a.jsonl", &r.log.text(), &CarryCheck::default()).expect("carried");
+    b.tick();
+    assert_eq!(b.cancel_order(&op1(), stale).await.expect_err("old run").status, 409);
+    let v = b.cancel_order(&op1(), review(&b)).await.expect("cancel resumed patrol");
+    assert_eq!(v["intent"]["state"], "dispatched", "{v}");
+    for _ in 0..10 {
+        sleep(Duration::from_secs(1)).await;
+        b.tick();
+    }
+    assert_eq!(watch.count("MISSION_COUNT"), 1);
+    assert_eq!(b.world.tasks.current_ops()[0].state, OpState::Done);
+    replays_after(&blog, &r.log);
+}

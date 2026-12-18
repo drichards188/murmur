@@ -1,3 +1,4 @@
+import { WithdrawOrder } from './CancelOrder'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import type { ApproveExtra, Check, Intent } from './decisions'
 import { fmtDuration, getOperator, intentAction, StepUpNeeded, stepsUp, useOperator } from './decisions'
@@ -305,6 +306,7 @@ export function ApprovalCard({ intent: i, vehicles, now, selected, onFocus, onDo
             Add a note
           </button>
         )}
+        <WithdrawOrder intent={i} note={note} disabled={busy || expired} setBusy={setBusy} onDone={onDone} setError={setError} />
         <div className="ap-decide">
           <button className="ap-btn" disabled={busy || expired} onClick={() => act('reject')}>
             {DONT_SEND}

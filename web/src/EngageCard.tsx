@@ -1,3 +1,4 @@
+import { WithdrawOrder } from './CancelOrder'
 import { useCeilingReason } from './policy'
 import { useEffect, useRef, useState } from 'react'
 import type { ApproveExtra, Check, Intent } from './decisions'
@@ -810,6 +811,7 @@ export function EngageCard({ intent: i, vehicles, now, selected, onFocus, onDone
             bad={stepUpError}
           />
         )}
+        <WithdrawOrder intent={i} note={note} disabled={busy || expired} setBusy={setBusy} onDone={onDone} setError={setError} />
         <div className="eg-decide">
           <button type="button" className="eg-btn reject" disabled={busy || expired} onClick={() => void act('reject')}>
             Reject the engagement

@@ -229,6 +229,11 @@ altitude (or depth, for subs) and spread around orbit circles.
 Tasks wait in `queued` until the vehicle's EKF has a usable position (a GPS fix arrives seconds
 earlier, and autopilots refuse AUTO until the EKF is ready). `make down` stops a running stack.
 
+In **Command log**, **Cancel** offers Hold or Return Home for an unfinished order.
+Once the vehicle is holding or established on its orbit, give a new order directly.
+Withdraw pending proposals in the Inbox and queued orders in the Queue. See
+[Cancelling orders](docs/ORDER-CANCEL.md) for groups, lost links and exceptions.
+
 ## The 3D map
 
 The map is 3D: the camera starts tilted over real terrain and seabed (Terrarium elevation tiles,

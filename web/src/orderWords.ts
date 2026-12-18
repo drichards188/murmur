@@ -188,3 +188,11 @@ export function orderOver(kind: string | undefined, state: string | undefined): 
 export function opWordIsBad(word: string): boolean {
   return word === 'failed' || word === 'not sent' || word === 'back to the queue' || word === 'may be running' || word === 'not running'
 }
+
+
+/** Mirror the bridge's completion test. The displayed word "running" also includes
+ *  established orbits, so it is not a cancellation test. */
+export function canCancel(t: Pick<Tasking, 'task' | 'intent_id' | 'params'> & { ops: readonly Pick<Op, 'state'>[] }, kind?: string): boolean {
+  if (t.intent_id == null || t.task === 'hold' || kind === 'engage') return false
+  return t.ops.some((o) => ['queued', 'sent', 'starting', 'acked', 'active'].includes(o.state) || (o.state === 'done' && !!t.params.look))
+}

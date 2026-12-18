@@ -4763,6 +4763,12 @@ impl Engine {
         self.restores.owed()
     }
 
+    /// The last order dispatched on this vehicle, including a mission still flown after
+    /// it was established. Queuing a replacement does not mean the vehicle received it.
+    pub fn last_dispatch_on(&self, uid: &Uid) -> Option<IntentId> {
+        self.newest_on.get(uid).copied()
+    }
+
     /// Rules 5: a newer order still standing for one of the intent's vehicles, and which
     /// vehicle (see [`Engine::dequeue`]): an older order is neither sent nor followed over it.
     pub fn newer_order(&self, id: IntentId) -> Option<(IntentId, Uid)> {
@@ -6766,6 +6772,11 @@ impl Engine {
             let (Some(uid), Some((points, count, live_h, named))) = (spec.uids.first(), crate::mines::params(spec)) else {
                 continue;
             };
+            // The bridge samples task outcomes after this step. A replacement
+            // already dispatched must prevent another lay in that interval.
+            if self.last_dispatch_on(uid) != Some(*id) {
+                continue;
+            }
             let Some(pos) = crate::mines::layer_at(world, uid, &self.policy.rules).cloned() else {
                 continue;
             };

@@ -6,7 +6,7 @@
 // nothing of what it does; and the command log's one word per op. Throws on the first failure,
 // prints "orderWords: ok" otherwise. Not part of the bundle.
 import assert from 'node:assert/strict'
-import { doingNow, doingWords, latestOrders, orderOver, opWord, opWordIsBad, type OrderIntent, type OrderRef } from './orderWords.ts'
+import { canCancel, doingNow, doingWords, latestOrders, orderOver, opWord, opWordIsBad, type OrderIntent, type OrderRef } from './orderWords.ts'
 import type { LngLat } from './types.ts'
 
 const here: LngLat = [-122.4783, 37.8199]
@@ -79,6 +79,20 @@ const latest = latestOrders(
 )
 assert.equal(latest.get(1)?.tasking.id, 3, 'the newest tasking wins')
 assert.equal(latest.get(1)?.parent?.id, 78, 'with its group order')
+
+// An order is cancellable only while its goal is outstanding.
+const leg = { task: 'transit' as const, intent_id: 11, params: {}, ops: [{ state: 'active' as const }] }
+assert.ok(canCancel(leg))
+assert.ok(canCancel({ ...leg, task: 'orbit' }))
+assert.ok(!canCancel({ ...leg, task: 'hold' }))
+assert.ok(!canCancel(leg, 'engage'))
+assert.ok(!canCancel({ ...leg, intent_id: undefined }))
+for (const state of ['done', 'failed', 'requeued', 'unconfirmed', 'superseded'] as const) {
+  assert.ok(!canCancel({ ...leg, ops: [{ state }] }))
+  assert.ok(!canCancel({ ...leg, task: 'orbit', ops: [{ state }] }))
+}
+assert.ok(canCancel({ ...leg, ops: [{ state: 'done' }, { state: 'active' }] }))
+assert.ok(canCancel({ ...leg, task: 'orbit', params: { look: 'T-0001' }, ops: [{ state: 'done' }] }), 'still identifying')
 
 // the command log's word
 assert.equal(opWord({ state: 'active', detail: '' }, 'orbit'), 'running')

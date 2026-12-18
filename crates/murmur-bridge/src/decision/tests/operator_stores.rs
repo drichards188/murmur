@@ -248,3 +248,28 @@ async fn the_officers_groups_and_replies_reach_the_console_marked_as_its_own_and
     assert_eq!(s, StatusCode::FORBIDDEN);
     assert_eq!(h.log(), before, "the officer's groups and replies are not logged");
 }
+
+#[tokio::test(start_paused = true)]
+async fn cancellation_requires_an_operator_and_the_current_selection() {
+    let h = harness();
+    h.e.r.vehicle(1, Firmware::Copter, "x10", (LAT, LON));
+    sleep(Duration::from_secs(1)).await;
+    let old = h.e.r.d.submit(&op1(), orbit(1)).await.expect("orbit");
+    let path = "/api/cancellations";
+    let (s, _, v) = h.call("GET", path, None, &[]).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(v["choices"][0]["id"], old.id.0, "{v}");
+    let body = json!({"run":v["run"], "choice":v["choices"][0], "action":"hold"});
+    for who in [&AGENT[..], &KEYED[..]] {
+        let (s, _, _) = h.call("POST", path, Some(body.clone()), who).await;
+        assert_eq!(s, StatusCode::FORBIDDEN);
+    }
+    let mut changed = body.clone();
+    changed["choice"]["orders"]["2"] = json!(old.id);
+    let (s, _, _) = h.call("POST", path, Some(changed), &OP).await;
+    assert_eq!(s, StatusCode::CONFLICT);
+    let (s, _, v) = h.call("POST", path, Some(body), &OP).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["intent"]["kind"], "hold");
+    h.e.r.replays();
+}

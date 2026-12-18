@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { EMPTY_ROUTE, planDrawing, routeDrawing, type LinkRouteDrawing } from './coverage'
+import { CancelOrder, EarlierOrders } from './CancelOrder'
 import { DryRun } from './DryRun'
 import { useDryRun } from './useDryRun'
 import type { Draft } from './MapView'
@@ -64,6 +65,7 @@ const TASKS: { kind: PanelKind; label: string; hint: string }[] = [
 ]
 
 interface CardProps {
+  kind?: string
   t: Tasking
   /** what the card's content rests on (see `sigs`): equal signatures, same card */
   sig: string
@@ -132,7 +134,7 @@ function OrderSummary({ t, nameOf, minute, onOpen }: Pick<CardProps, 't' | 'name
  *  it is built only while it is near the log's view (Lazy) and only re-rendered when its ops
  *  changed. */
 const TaskingCard = memo(
-  function TaskingCard({ t, label, num, numTitle, ended, over, nameOf, open, onOpen, minute }: CardProps) {
+  function TaskingCard({ t, kind, label, num, numTitle, ended, over, nameOf, open, onOpen, minute }: CardProps) {
     const summarised = t.ops.length > OPS_FOLD && !open
     return (
       <Lazy as="section" className="tcard" estimate={summarised ? 90 : 36 + t.ops.length * 26}>
@@ -182,13 +184,14 @@ const TaskingCard = memo(
             </div>
           )
         })}
+        <CancelOrder t={t} kind={kind} nameOf={nameOf} />
         </>
         )}
       </Lazy>
     )
   },
   (a, b) =>
-    a.sig === b.sig && a.label === b.label && a.num === b.num && a.numTitle === b.numTitle && a.ended === b.ended && a.over === b.over && a.nameOf === b.nameOf && a.t.id === b.t.id &&
+    a.sig === b.sig && a.kind === b.kind && a.label === b.label && a.num === b.num && a.numTitle === b.numTitle && a.ended === b.ended && a.over === b.over && a.nameOf === b.nameOf && a.t.id === b.t.id &&
     a.open === b.open && a.onOpen === b.onOpen && a.minute === b.minute,
 )
 
@@ -669,6 +672,7 @@ export function TaskPanel({ vehicles, historyVehicles = vehicles, groupLabel = n
         <h2>Command log</h2>
       </header>
       <div className="log">
+        {taskings.length >= 30 && <EarlierOrders taskings={taskings} nameOf={nameOf} />}
         {taskings.length === 0 && runs.length === 0 && <p className="empty">Orders you send appear here</p>}
         {space &&
           scen != null &&
@@ -681,6 +685,7 @@ export function TaskPanel({ vehicles, historyVehicles = vehicles, groupLabel = n
               key={t.id}
               t={t}
               sig={sigs.get(t) ?? t.ops.map((o) => `${o.id}:${o.uid}:${o.state}:${o.detail}:${o.progress}`).join('|')}
+              kind={t.intent_id != null ? intentById.get(t.intent_id)?.kind : undefined}
               label={c.label}
               num={c.id}
               numTitle={c.idTitle}

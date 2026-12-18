@@ -1565,6 +1565,14 @@ impl Task<'_> {
     }
 
     async fn hold(&self) -> Result {
+        // STOP replaces a tracker order. Stop relaying its old target as well.
+        if self.kind == Kind::Tracker {
+            let port = self.v().tx.port();
+            for v in &self.ctx.fleet {
+                v.write(|s| s.forward_to.remove(&port));
+            }
+            self.v().write(|s| s.tracking = None);
+        }
         let number = self
             .v()
             .read(|s| s.mav_type)

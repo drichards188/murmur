@@ -7,3 +7,14 @@
 /* the one Select menu (all, a domain, a kind), in the list's header */
 .fleet-pick { margin-left: auto; max-width: 60%; font: var(--text-body)/var(--leading-body) var(--font-ui); color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 4px; padding: 2px 6px; }
 .fleet-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.cancel-order {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 4px;
+  font-size: var(--text-body);
+}
+.cancel-order span { flex-basis: 100%; overflow-wrap: anywhere; }
+.cancel-order button:disabled { color: var(--muted); opacity: .65; cursor: default; }

@@ -62,6 +62,7 @@
 pub mod agent;
 pub(crate) mod alerts;
 pub mod blocking;
+pub mod cancel;
 mod civil;
 pub mod engage;
 mod failsafe;
@@ -1947,33 +1948,38 @@ impl Decision {
         id: u64,
         note: Option<String>,
     ) -> Result<Outcome, DecisionError> {
-        let id = IntentId(id);
-        let out = {
-            let mut guard = self.lock();
-            let core = &mut *guard;
-            let session = Self::session(&mut core.engine, &mut core.sessions, &core.logins, by, &self.engage_operators, self.auth)?;
-            let note = note.unwrap_or_else(|| "cancelled".into());
-            match core.engine.cancel(id, session.authority(), &note) {
-                Ok(i) => {
-                    // rules 11: a dispatched space task: the engine's report, for the run's card
-                    let report = (i.state() == State::Aborted)
-                        .then(|| i.space_order().map(|o| o.resource().clone()))
-                        .flatten()
-                        .and_then(|res| i.op_details().get(&res).cloned());
-                    if let Some(detail) = report
-                        && let Some(run) = core.space_runs.get_mut(&id)
-                    {
-                        let now = self.clock.now();
-                        let scen = core.engine.scenario_map().scenario(now);
-                        run.cancel(now, scen, detail);
-                    }
-                    Ok(self.outcome(core, id))
-                }
-                Err(e) => Err(self.with_intent(core, id, engine_err(e))),
-            }
-        };
+        let out = self.withdraw_locked(&mut self.lock(), by, IntentId(id), note);
         self.publish();
         out
+    }
+
+    fn withdraw_locked(
+        &self,
+        core: &mut Core,
+        by: &Actor,
+        id: IntentId,
+        note: Option<String>,
+    ) -> Result<Outcome, DecisionError> {
+        let session = Self::session(&mut core.engine, &mut core.sessions, &core.logins, by, &self.engage_operators, self.auth)?;
+        let note = note.unwrap_or_else(|| "cancelled".into());
+        match core.engine.cancel(id, session.authority(), &note) {
+            Ok(i) => {
+                // rules 11: a dispatched space task: the engine's report, for the run's card
+                let report = (i.state() == State::Aborted)
+                    .then(|| i.space_order().map(|o| o.resource().clone()))
+                    .flatten()
+                    .and_then(|res| i.op_details().get(&res).cloned());
+                if let Some(detail) = report
+                    && let Some(run) = core.space_runs.get_mut(&id)
+                {
+                    let now = self.clock.now();
+                    let scen = core.engine.scenario_map().scenario(now);
+                    run.cancel(now, scen, detail);
+                }
+                Ok(self.outcome(core, id))
+            }
+            Err(e) => Err(self.with_intent(core, id, engine_err(e))),
+        }
     }
 
     /// Log something an operator did outside the intent flow (a track declaration, an
@@ -2800,6 +2806,10 @@ impl Decision {
         let mut ended = Vec::new();
         let mut requeued = Vec::new();
         for (id, run) in running.iter_mut() {
+            // An established orbit can still have an outstanding look when replaced.
+            if run.look && run.tasking.ops.iter().any(|op| op.state() == OpState::Done && engine.last_dispatch_on(&duid(op.uid)) != Some(*id)) {
+                self.world.tasks.retire(&run.tasking, "look ended by a replacement order");
+            }
             let snap = run.tasking.snapshot();
             for op in &snap.ops {
                 let key = (op.state, op.detail.starts_with("NOT MOVING"));

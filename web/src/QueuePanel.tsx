@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from 'react'
-import { intentAction, type Decisions, type Intent } from './decisions'
+import type { Decisions, Intent } from './decisions'
+import { withdrawOrder } from './cancellation'
 import { askSentence, type AskFleet } from './approvalText'
 import { leftWords, queueShown, RECENT_MS, whyLine } from './queueWords'
 import type { Vehicle } from './types'
@@ -102,8 +103,8 @@ export function QueuePanel({ decisions, vehicles, now, onFocus, onClose, banners
   const cancel = async (i: Intent) => {
     setBusy(i.id)
     try {
-      await intentAction(i.id, 'cancel', 'cancelled while queued')
-      setNotice({ text: `i${i.id} cancelled: it will not be sent`, tone: 'ok' })
+      await withdrawOrder(i)
+      setNotice({ text: i.dispatched_before ? `i${i.id} removed from the queue. It may already be running. Check the vehicle before sending Hold or Return home.` : `i${i.id} cancelled: it will not be sent`, tone: 'ok' })
     } catch (e) {
       setNotice({ text: `i${i.id}: ${(e as Error).message}`, tone: 'bad' })
     } finally {
@@ -184,6 +185,7 @@ export function QueuePanel({ decisions, vehicles, now, onFocus, onClose, banners
                   </ul>
                 )}
               </details>
+              {i.dispatched_before && <p className="q-why">This order may already be running. Withdrawal only stops retries.</p>}
               <div className="q-actions">
                 <button
                   className="ghost"
@@ -193,7 +195,7 @@ export function QueuePanel({ decisions, vehicles, now, onFocus, onClose, banners
                     void cancel(i)
                   }}
                 >
-                  Cancel order
+                  Withdraw from queue
                 </button>
               </div>
             </article>

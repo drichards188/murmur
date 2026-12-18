@@ -1133,6 +1133,12 @@ async fn tracker_locks_on_its_target() {
     );
     assert_eq!(tracker.read(|v| v.tracking), Some(12));
     assert!(boat.read(|v| v.forward_to.contains_key(&tracker.tx.port())));
+    let stop = tm.dispatch_unchecked(
+        TaskOrder::new(request("hold", &[11], TaskParams::default()), &fl).expect("tracker hold"),
+    );
+    assert_eq!(settle(&stop.ops[0], 60).await.state, Done);
+    assert_eq!(tracker.read(|v| v.tracking), None);
+    assert!(!boat.read(|v| v.forward_to.contains_key(&tracker.tx.port())));
     // pointing a vehicle at itself is refused
     let t = tm.dispatch_unchecked(
         TaskOrder::new(

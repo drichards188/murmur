@@ -786,6 +786,7 @@ mod engagement;
 
 /// The queue for unreachable vehicles through the bridge (`tests/queue.rs`, rules 5).
 mod queue;
+mod cancellation;
 
 /// Rules 8 through the bridge's HTTP surface: logins, step-ups, agent keys (`tests/auth.rs`).
 mod auth;
