@@ -24,6 +24,7 @@ import pytest
 from eval import REPO
 from eval import launcher as L
 from eval import situation as S
+from eval import situation_run
 
 
 @pytest.fixture(scope="module")
@@ -144,6 +145,47 @@ def test_a_start_request_names_only_the_menus_scenarios_and_options(menu):
     for body in bad:
         with pytest.raises(L.BadRequest):
             v(body)
+
+
+def test_start_checks_conditions_before_replacing_and_rechecks_after_fetch(tmp_path, monkeypatch):
+    from tidewater import scenario
+
+    monkeypatch.setattr(scenario, "CACHE_ROOT", tmp_path)
+    monkeypatch.setattr(L, "Relay", lambda port: None)  # leave a running menu's ports alone
+    monkeypatch.setattr(threading.Thread, "start", lambda self: None)  # never start a stack
+    launcher = L.Launcher(5173, 8760, tmp_path)
+    assert launcher.start({"scenario": "morning-harbor-watch"})[0] == 202  # tidewater = "none"
+    previous = launcher.current
+    road = {"scenario": "road-mines", "operator": "autoplay", "ai": "claude", "replace": True}
+    code, error = launcher.start(road)
+    assert code == 409 and "make setup" in error["detail"]
+    assert "terrain.npz" in error["detail"] and "sfbofs_currents.npz" in error["detail"]
+    assert "weather.json" not in error["detail"]
+    assert launcher.current is previous and not previous.end_requested.is_set()
+
+    cache = tmp_path / "golden-gate-2026-06"
+    for name in ("terrain.npz", "tide.json", "currents.json", "wind.json", "sfbofs_currents.npz"):
+        (cache / name).write_bytes(b"present")
+    code, error = launcher.start({"scenario": "open-world", "replace": True})
+    assert code == 409 and "weather.json" in error["detail"] and "terrain.npz" not in error["detail"]
+    assert launcher.start(road)[0] == 202 and previous.end_requested.is_set()
+
+
+def test_regional_data_has_its_own_fetch_command(menu, tmp_path, monkeypatch):
+    from tidewater import scenario
+
+    monkeypatch.setattr(scenario, "CACHE_ROOT", tmp_path)
+    with pytest.raises(S.SituationError, match="tidewater fetch .*bay-region-2026-06.toml"):
+        S.tidewater_preflight(menu[1]["swarm-saturation"].tidewater)
+
+
+def test_situation_checks_data_before_ai_login(menu, tmp_path, monkeypatch):
+    from tidewater import scenario
+
+    monkeypatch.setattr(scenario, "CACHE_ROOT", tmp_path)
+    monkeypatch.setattr(situation_run, "ai_preflight", lambda ai: pytest.fail("checked AI login"))
+    with pytest.raises(S.SituationError, match="Missing Tidewater data.*make setup"):
+        situation_run.preflight(menu[1]["road-mines"], {"ai": "claude"}, {})
 
 
 def test_the_tutorial_starts_with_its_own_modes_only(menu):

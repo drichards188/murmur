@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 import shutil
 import socket
 import subprocess
@@ -29,7 +30,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
-from . import REPO, TIDEWATER_HOME
+from . import REPO, TIDEWATER_BIN, TIDEWATER_HOME
 from .spec import Step, _check_step
 
 SITUATIONS = REPO / "sim" / "situations"
@@ -687,6 +688,30 @@ def tidewater_scenario(v: Any) -> tuple[str, Path | None]:
     elif not p.is_absolute() and not p.exists():
         p = REPO / p
     return name, (p if p.exists() else None)
+
+
+def tidewater_preflight(path: Path | None) -> None:
+    """Check the same layers as tidewater serve and drive, without loading the grids."""
+    if path is None:
+        return
+    if not os.access(TIDEWATER_BIN, os.X_OK):
+        raise SituationError("Tidewater is not installed. Run `make setup` and try again.")
+    try:
+        from tidewater.conditions import Conditions
+        from tidewater.scenario import Scenario
+    except ImportError as e:
+        raise SituationError(f"Cannot load Tidewater ({e}). Run `make setup` and try again.") from e
+    try:
+        sc = Scenario.load(path)
+        missing = Conditions.missing(sc)
+    except (OSError, KeyError, TypeError, ValueError) as e:
+        raise SituationError(f"Cannot check Tidewater scenario {path} ({e}).") from e
+    if missing:
+        # Setup fetches the shared Golden Gate cache. Other regions have their own fetch.
+        fix = "make setup" if sc.name == "golden-gate-2026-06" else f".venv/bin/tidewater fetch {shlex.quote(os.path.relpath(path, REPO))}"
+        raise SituationError(
+            f"Missing Tidewater data for {sc.name} ({', '.join(missing)}). Run `{fix}` and try again."
+        )
 
 
 WATCH_BULLETS_MAX = 3

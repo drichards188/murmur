@@ -70,7 +70,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from . import PYTHON, REPO
+from . import PYTHON, REPO, TIDEWATER_HOME
 from .bridge import Bridge
 from .situation import (
     AI_LABEL,
@@ -86,6 +86,7 @@ from .situation import (
     situation_env,
     stack_ports,
     tcp_answers,
+    tidewater_preflight,
 )
 from .situation_run import plan_counts
 from .webconsole import WebConsole
@@ -897,12 +898,18 @@ class Launcher:
         entry = next(e for e in self.entries if e["id"] == choice.scenario)
         with self.lock:
             cur = self.current
-            previous = None
-            if cur is not None and cur.active():
-                if not choice.replace:
-                    return 409, {"detail": f"{cur.title} is running: end it first (or start with replace)", "current": cur.public()}
-                cur.request_end()
-                previous = cur
+            previous = cur if cur is not None and cur.active() else None
+            if previous is not None and not choice.replace:
+                return 409, {"detail": f"{previous.title} is running: end it first (or start with replace)", "current": previous.public()}
+            # Check on every Start, before ending a running scenario for a replacement.
+            path = (TIDEWATER_HOME / "scenarios" / f"{OPEN_WORLD_TIDEWATER}.toml"
+                    if choice.kind == "open_world" else self.situations[choice.scenario].tidewater)
+            try:
+                tidewater_preflight(path)
+            except SituationError as e:
+                return 409, {"detail": str(e)}
+            if previous is not None:
+                previous.request_end()
             launch = Launch(self, choice, entry, previous)
             self.current = launch
         launch.thread.start()

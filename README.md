@@ -124,6 +124,11 @@ is some 730 MB, kept as a 26 MB cache), the rest the ArduPilot and Rust builds. 
 runs read the cache in `tidewater/data/cache/` and never download. If setup is interrupted, run
 it again; it keeps what it already fetched and built.
 
+On Start, the menu checks the selected scenario's Tidewater data before it replaces a running
+scenario. If files are missing, the menu lists them and gives the command to fetch them.
+Run it from the repository root, then click Start again. `make situation` checks the same
+files before checking the AI login.
+
 **The main menu** is how to open Murmur. `make start` runs the launcher (`eval/launcher.py`),
 which serves the console and starts one scenario at a time from its menu. At the top, apart from
 the rest, the **Tutorial** (`sim/situations/tutorial.toml`, about 8 minutes) starts in one click and

@@ -107,6 +107,7 @@ from .situation import (
     status_doc,
     step_text,
     swarm_uids,
+    tidewater_preflight,
     with_swarm_uids,
     up_starts_console,
 )
@@ -1593,6 +1594,7 @@ def preflight(sit: Situation, modes: dict[str, Any], env: dict[str, str]) -> dic
             f"MURMUR_AUTH={env.get('MURMUR_AUTH')}: situations run as dev runs for now (operator ids asserted, "
             "logged as dev, never evidence about people). Unset MURMUR_AUTH for a situation."
         )
+    tidewater_preflight(sit.tidewater)
     pf = ai_preflight(modes["ai"])
     ports = stack_ports(env, sit)
     vehicles, sitl = plan_counts(sit.fleet)  # type: ignore[arg-type]
